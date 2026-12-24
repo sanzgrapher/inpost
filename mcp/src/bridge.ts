@@ -45,6 +45,12 @@ export async function bridge<T = unknown>(
       "Content-Type": "application/json",
     },
     body: body === undefined ? undefined : JSON.stringify(body),
+  }).catch((e) => {
+    // session.json outlives the app, so a refused connection means it was closed.
+    if (e?.cause?.code === "ECONNREFUSED") {
+      throw new Error("Inpost is not running. Open it, then retry.");
+    }
+    throw e;
   });
   const text = await res.text();
   let data: unknown = null;

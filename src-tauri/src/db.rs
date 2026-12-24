@@ -681,20 +681,37 @@ fn next_sort_order(
 impl Db {
     /// On unless turned off in Settings; lives here (not localStorage) so MCP runs obey it too.
     pub fn trust_system_certs(&self) -> Result<bool, String> {
+        self.flag("trustSystemCerts", true)
+    }
+
+    /// Closing the window leaves the app (and MCP) running in the tray. Off unless turned on.
+    pub fn keep_running(&self) -> Result<bool, String> {
+        self.flag("keepRunning", false)
+    }
+
+    pub fn set_keep_running(&self, on: bool) -> Result<(), String> {
+        self.set_flag("keepRunning", on)
+    }
+
+    fn flag(&self, key: &str, default: bool) -> Result<bool, String> {
         let conn = self.0.lock().map_err(|e| e.to_string())?;
         conn.query_row(
-            "SELECT NOT EXISTS (SELECT 1 FROM settings WHERE key = 'trustSystemCerts' AND value = '0')",
-            [],
+            "SELECT COALESCE((SELECT value = '1' FROM settings WHERE key = ?1), ?2)",
+            params![key, default],
             |r| r.get(0),
         )
         .map_err(|e| e.to_string())
     }
 
     pub fn set_trust_system_certs(&self, on: bool) -> Result<(), String> {
+        self.set_flag("trustSystemCerts", on)
+    }
+
+    fn set_flag(&self, key: &str, on: bool) -> Result<(), String> {
         let conn = self.0.lock().map_err(|e| e.to_string())?;
         conn.execute(
-            "INSERT OR REPLACE INTO settings (key, value) VALUES ('trustSystemCerts', ?1)",
-            params![if on { "1" } else { "0" }],
+            "INSERT OR REPLACE INTO settings (key, value) VALUES (?1, ?2)",
+            params![key, if on { "1" } else { "0" }],
         )
         .map_err(|e| e.to_string())?;
         Ok(())
@@ -1855,6 +1872,9 @@ mod tests {
         assert!(!db.trust_system_certs().unwrap());
         db.set_trust_system_certs(true).unwrap();
         assert!(db.trust_system_certs().unwrap());
+        assert!(!db.keep_running().unwrap());
+        db.set_keep_running(true).unwrap();
+        assert!(db.keep_running().unwrap());
     }
 
     #[test]

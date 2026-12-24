@@ -77,6 +77,15 @@
 
 ## Trace log (newest first)
 
+### 2026-12-24 — Keep running in the tray
+**User asked:** MCP should work with the window closed, and quit from the tray like Slack.
+**Did:** Branch `feat/tray` (on top of `feat/arch-package`).
+- Settings → General → **Keep running when the window is closed** (off by default): closing hides the window, tray icon has Open / Quit (`src-tauri/src/tray.rs`). No tray available → closing quits as before.
+- `tauri-plugin-single-instance`: a second launch shows the running window. Before, it overwrote `session.json` and broke MCP for the first one. Tests that start the debug app beside `tauri dev` need `dbus-run-session`.
+- MCP says "Inpost is not running" instead of "fetch failed".
+- Release build checked on Hyprland with the real tray. Windows and Mac paths (left click, Dock click) not run.
+**Needs next:** User click-test, merge both branches, release v0.1.5, update the Arch package.
+
 ### 2026-12-24 — Arch package for daily use
 **User asked:** Install Inpost here as a regular app.
 **Did:** `packaging/arch/PKGBUILD` repackages the release `.deb`; the same binary passed the smoke test on Arch (native Wayland). Update steps in `DEV.md`.

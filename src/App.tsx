@@ -1272,6 +1272,19 @@ function SettingsView({
   const [filter, setFilter] = useState("");
   const [trustSystemCerts, setTrustSystemCerts] = useState<boolean | null>(null);
 
+  const [keepRunning, setKeepRunning] = useState<boolean | null>(null);
+  const [keepRunningError, setKeepRunningError] = useState<string | null>(null);
+
+  async function applyKeepRunning(on: boolean) {
+    try {
+      await invoke("set_keep_running", { on });
+      setKeepRunning(on);
+      setKeepRunningError(null);
+    } catch (e) {
+      setKeepRunningError(String(e));
+    }
+  }
+
   async function applyTrustSystemCerts(on: boolean) {
     await invoke("set_trust_system_certs", { on });
     setTrustSystemCerts(on);
@@ -1279,6 +1292,9 @@ function SettingsView({
 
   useEffect(() => {
     let cancelled = false;
+    invoke<boolean>("get_keep_running")
+      .then((on) => !cancelled && setKeepRunning(on))
+      .catch(() => {});
     invoke<boolean>("get_trust_system_certs")
       .then((on) => !cancelled && setTrustSystemCerts(on))
       .catch(() => {});
@@ -1631,6 +1647,48 @@ function SettingsView({
                       type="button"
                       className={trustSystemCerts ? "active" : ""}
                       onClick={() => void applyTrustSystemCerts(true)}
+                    >
+                      On
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <h3 className="settings-group">Background</h3>
+            <div className="settings-stack">
+              <div className="settings-card">
+                <div className="settings-item">
+                  <div className="settings-item-text">
+                    <div className="settings-item-title">
+                      Keep running when the window is closed
+                    </div>
+                    <div className="settings-item-desc">
+                      Closing hides the window and MCP keeps working. Use the tray
+                      icon to open Inpost again or to quit it.
+                    </div>
+                    {keepRunningError && (
+                      <div className="settings-item-desc" role="alert">
+                        {keepRunningError}
+                      </div>
+                    )}
+                  </div>
+                  <div
+                    className="settings-seg"
+                    role="group"
+                    aria-label="Keep running when the window is closed"
+                  >
+                    <button
+                      type="button"
+                      className={keepRunning === false ? "active" : ""}
+                      onClick={() => void applyKeepRunning(false)}
+                    >
+                      Off
+                    </button>
+                    <button
+                      type="button"
+                      className={keepRunning ? "active" : ""}
+                      onClick={() => void applyKeepRunning(true)}
                     >
                       On
                     </button>

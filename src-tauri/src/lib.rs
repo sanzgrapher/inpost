@@ -2,6 +2,7 @@ mod bridge;
 mod db;
 mod http_exec;
 mod openapi_ops;
+mod tray;
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -186,6 +187,22 @@ fn send_http_request(
     input: SendRequestInput,
 ) -> Result<SendRequestResult, String> {
     http_exec::send(input, state.trust_system_certs()?)
+}
+
+/// What closing the window does right now, not just the saved choice (the tray can be unavailable).
+#[tauri::command]
+fn get_keep_running(app: tauri::AppHandle) -> bool {
+    tray::is_on(&app)
+}
+
+#[tauri::command]
+fn set_keep_running(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, Arc<Db>>,
+    on: bool,
+) -> Result<(), String> {
+    tray::set(&app, on)?;
+    state.set_keep_running(on)
 }
 
 #[tauri::command]
@@ -615,8 +632,18 @@ pub fn run() {
         }
     }
     tauri::Builder::default()
+        // First, so a second launch shows the running app before touching its data or MCP session.
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| tray::show_window(app)))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
+        .on_window_event(|w, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                if tray::is_on(w.app_handle()) {
+                    api.prevent_close();
+                    let _ = w.hide();
+                }
+            }
+        })
         .setup(|app| {
             let db = Arc::new(db::open()?);
             let bridge = bridge::start(Arc::clone(&db), app.handle().clone())?;
@@ -651,6 +678,11 @@ pub fn run() {
                 eprintln!("Inpost: MCP stdio install failed: {e}");
             }
 
+            if db.keep_running()? {
+                if let Err(e) = tray::set(app.handle(), true) {
+                    eprintln!("Inpost: {e}; closing the window will quit");
+                }
+            }
             app.manage(db);
             app.manage(bridge);
             #[cfg(target_os = "linux")]
@@ -660,6 +692,8 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            get_keep_running,
+            set_keep_running,
             get_trust_system_certs,
             set_trust_system_certs,
             list_workspaces,
@@ -713,6 +747,13 @@ pub fn run() {
             clear_request_history,
             clear_workspace_history,
         ])
-        .run(context)
-        .expect("error while running tauri application");
+        .build(context)
+        .expect("error while running tauri application")
+        .run(|_app, _event| {
+            // Dock icon click while the window is hidden.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { .. } = _event {
+                tray::show_window(_app);
+            }
+        });
 }
