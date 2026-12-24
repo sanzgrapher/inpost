@@ -42,7 +42,7 @@
 - [ ] Scripts / Tests / Debug tabs, OAuth/JWT, cookies, Timeline, GraphQL, binary body (deferred)
 - [x] [#2](https://github.com/sanzgrapher/inpost/issues/2) MCP `delete_environment` (shipped `d7376c5`, closed)
 - [x] [#3](https://github.com/sanzgrapher/inpost/issues/3) headers (shipped `a293a3a`, closed)
-- [ ] [#4](https://github.com/sanzgrapher/inpost/issues/4) AppImage WebKit SIGABRT — fix in CI (strip libwayland-client) + crash reload; needs a release + reporter confirmation
+- [x] [#4](https://github.com/sanzgrapher/inpost/issues/4) AppImage WebKit SIGABRT — fixed in v0.1.2, closed after v0.1.4 ran on Omarchy
 - [x] Auth inherit-from-folder; multipart file bytes on the wire — [#1](https://github.com/sanzgrapher/inpost/issues/1)
 - [x] cURL import (paste in URL bar) / Copy as cURL
 - [x] Save response as example (UI + MCP)
@@ -80,7 +80,7 @@
 ### 2026-12-24 — Cut v0.1.4
 **User asked:** Release it.
 **Did:** Bumped `0.1.3`→`0.1.4`; tag after the `check` workflow passes on `main`.
-**Needs next:** User decisions: close #4 (AppImage) and #5 (chaining), publish or delete `release-notes-v0.1.1.md`. Later: rename an example, OpenAPI export of examples/tests, code signing.
+**Needs next:** #4 and #5 closed. User decision: publish or delete `release-notes-v0.1.1.md`. Later: rename an example, OpenAPI export of examples/tests, code signing.
 
 ### 2026-12-24 — Response tests (UI + MCP)
 **User asked:** Proceed with response tests.
