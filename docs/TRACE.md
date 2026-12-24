@@ -77,6 +77,12 @@
 
 ## Trace log (newest first)
 
+### 2026-12-24 — Branding and README
+**User asked:** Brand the repo with good images, make the README attractive and useful for new users.
+**Did:** New README (what it is, features, install, MCP setup); release notes moved to `DEV.md`. `docs/assets/`: banner and `social.jpg` (background art by Codex image generation; real logo, text and font set in HTML), two screenshots of the real UI with demo data. No table against named competitors: sources conflicted.
+- Fixed: request/response tabs wrapped and the status was cut off with the response docked right (~1300 px wide).
+**Needs next:** User uploads `docs/assets/social.jpg` under repo Settings → Social preview. The tab fix is unreleased. Fonts load from Google Fonts at runtime; bundle them.
+
 ### 2026-12-24 — Keep running in the tray
 **User asked:** MCP should work with the window closed, and quit from the tray like Slack.
 **Did:** Branch `feat/tray` (on top of `feat/arch-package`).

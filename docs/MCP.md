@@ -41,7 +41,7 @@ Config for Cursor / Claude (after first app launch):
   "mcpServers": {
     "inpost": {
       "command": "node",
-      "args": ["~/.local/share/com.inpost.desktop/mcp/stdio.mjs"]
+      "args": ["/home/you/.local/share/com.inpost.desktop/mcp/stdio.mjs"]
     }
   }
 }

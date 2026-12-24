@@ -1,67 +1,103 @@
-# Inpost
+<p align="center">
+  <img src="docs/assets/banner.webp" alt="Inpost: the API client you share with your AI agent. Local-first, no account, free and open source." width="100%">
+</p>
 
-Local-first desktop API client (Tauri + Rust + React). No account required. MCP and sync land in later phases.
+<p align="center">
+  <a href="https://github.com/sanzgrapher/inpost/releases/latest"><img src="https://img.shields.io/github/v/release/sanzgrapher/inpost?label=release&color=2563eb" alt="Latest release"></a>
+  <img src="https://img.shields.io/badge/Linux%20%C2%B7%20Windows%20%C2%B7%20macOS-1e293b" alt="Linux, Windows and macOS">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-1e293b" alt="MIT license"></a>
+</p>
 
-See **[docs/PRD.md](docs/PRD.md)** for product scope and **[docs/TRACE.md](docs/TRACE.md)** for live status / session log (keep this updated across chats).
+<p align="center">
+  <b><a href="https://github.com/sanzgrapher/inpost/releases/latest">Download</a></b> ·
+  <a href="#connect-your-ai-agent">Connect your AI agent</a> ·
+  <a href="#features">Features</a>
+</p>
 
-## Status
+Inpost is a fast desktop app for building, sending and testing HTTP requests. Your AI agent works in the same app, on the same collections: it writes a request, you see it appear, and either of you can run it.
 
-Live detail: **[docs/TRACE.md](docs/TRACE.md)**. Phase 2 + local workspaces done; next is Phase 3 sync spike.
+<p align="center">
+  <img src="docs/assets/request.webp" alt="Inpost showing a POST request, its JSON body and the 201 response side by side" width="100%">
+</p>
 
-## Dev
+## Why Inpost
 
-Prerequisites: [Tauri Linux deps](https://tauri.app/start/prerequisites/) (or macOS/Windows equivalents), Rust, Node 22+.
+- **Made for you and your agent.** An MCP server is built in, so Claude, Cursor, Codex and others can create, run and check requests. Every run lands in your History.
+- **Yours, on your machine.** Collections, environments and history live in a local database. There is no account to create and nothing to sync.
+- **Small and native.** Built with Rust and Tauri, not Electron: the Windows installer is about 5 MB and the macOS one about 8 MB.
+- **Free and open source.** MIT licensed, with no paid tier.
 
-```bash
-npm install
-npm run build:mcp   # bundled stdio MCP (Node → app-data)
-npm run tauri dev
-```
+## Features
 
-Self-check (env substitution — no UI needed):
-
-```bash
-npm run check
-```
-
-## Release / preflight
-
-Before pushing, run the full release pipeline locally — the **same** gate sequence the GitHub Action runs:
-
-```bash
-./scripts/preflight.sh        # = npm run preflight + artifact summary
-```
-
-This runs `build:mcp → tsc --noEmit → cargo test + tsx self-checks → vite build → cargo build --release → tauri build`, then lists the **Linux** installers under `target/release/bundle/` (Tauri only produces installers for the OS it runs on — Windows `.msi`/`.exe` and macOS `.dmg`/`.app` are built in CI, see below).
-
-CI:
-
-- Push to `main` or any PR runs `.github/workflows/check.yml` (gates only, no bundling).
-- Tag a release with `git tag vX.Y.Z && git push --tags` — `.github/workflows/release.yml` uses `tauri-apps/tauri-action@v0` to build Linux + Windows + macOS (Intel + arm64) installers in parallel and attaches them to the GitHub Release. (Unsigned — code-signing/notarization is a follow-up.)
-
-## MCP (Phase 1)
-
-Keep **Inpost running**, then point your MCP client at the copied stdio script (refreshed on each launch):
-
-| OS | Path |
+| | |
 |---|---|
-| Linux | `~/.local/share/com.inpost.desktop/mcp/stdio.mjs` |
-| macOS | `~/Library/Application Support/com.inpost.desktop/mcp/stdio.mjs` |
-| Windows | `%APPDATA%\com.inpost.desktop\mcp\stdio.mjs` |
+| **Requests** | JSON, text, form and file upload bodies, path and query parameters, bearer, basic and API key auth |
+| **Organise** | Workspaces, collections and nested folders, with auth inherited from the parent |
+| **Environments** | `{{variables}}` anywhere, with a global set and one per stage |
+| **Tests** | Check status, time, headers or any JSON field after every send, without writing scripts |
+| **Chaining** | Save a value from one response, use it in the next request, then run the whole folder |
+| **Examples and history** | Look back at past runs and keep the useful responses by name |
+| **Import and export** | OpenAPI both ways, paste a `curl` command, copy any request as cURL |
+| **Local HTTPS** | Works with mkcert and company certificates |
+
+<p align="center">
+  <img src="docs/assets/tests.webp" alt="The Tests tab in Inpost: five checks on a response, all passing" width="100%">
+</p>
+
+## Install
+
+Get the file for your system from the [latest release](https://github.com/sanzgrapher/inpost/releases/latest).
+
+| System | File |
+|---|---|
+| Windows | `x64-setup.exe` or `.msi` |
+| macOS, Apple silicon | `aarch64.dmg` |
+| macOS, Intel | `x64.dmg` |
+| Ubuntu, Debian | `.deb` |
+| Fedora | `.rpm` |
+| Other Linux | `.AppImage` (make it executable first) |
+| Arch | Clone this repo, then run `makepkg -si` in `packaging/arch` |
+
+The apps are not code-signed yet, so Windows and macOS warn you the first time. On Windows choose **More info → Run anyway**. On macOS allow it under **System Settings → Privacy & Security**.
+
+## Connect your AI agent
+
+You need [Node.js](https://nodejs.org) installed. Open Inpost once, then go to **Settings → MCP** and copy the ready-made config into your agent. It looks like this:
 
 ```json
 {
   "mcpServers": {
     "inpost": {
       "command": "node",
-      "args": ["~/.local/share/com.inpost.desktop/mcp/stdio.mjs"]
+      "args": ["/full/path/to/com.inpost.desktop/mcp/stdio.mjs"]
     }
   }
 }
 ```
 
-See [docs/MCP.md](docs/MCP.md) for bridge notes, Requestly packaging refs, and tool list.
+Then ask for what you need:
+
+> Create a "Sign in" request in my Store API collection, save the token to the environment, and test that it returns 200.
+
+Inpost has to be running for this to work. Turn on **Settings → General → Keep running when the window is closed** to leave it in the tray. The full tool list is in [docs/MCP.md](docs/MCP.md).
+
+## Good to know
+
+Inpost speaks HTTP and HTTPS today. WebSocket, GraphQL tooling and team sync are not available yet.
+
+## Build from source
+
+You need Rust, Node.js 22 and the [Tauri prerequisites](https://tauri.app/start/prerequisites/).
+
+```bash
+git clone https://github.com/sanzgrapher/inpost.git
+cd inpost
+npm install
+npm run tauri dev
+```
+
+Setup, checks and releases are covered in [DEV.md](DEV.md), and the code layout in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Bugs and ideas are welcome in [Issues](https://github.com/sanzgrapher/inpost/issues).
 
 ## License
 
-MIT
+[MIT](LICENSE)
