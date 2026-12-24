@@ -83,7 +83,7 @@
 - Request **Tests** tab: rows of check → expected (`status`, `time`, `body`, `header X`, JSONPath; equals, `!=`, `<`, `contains`, `exists`, `missing`, `2xx`). Results in a response **Tests n/m** tab. Engine + syntax: `crates/inpost-core/src/check.rs`; stored in `requests.tests_json`, same row format as extractors.
 - MCP: `testsJson` on create/update, `tests` in run results. A failed test fails the step in folder/collection runs, so `stopOnError` stops there; the run toast names failed requests.
 - Fix: the Extract table lost a row if the value was typed before the variable.
-**Needs next:** User click-test, then push/merge. Results aren't stored in history; `testsJson` isn't in OpenAPI export.
+**Needs next:** Approved by the user; merged to `main`, unreleased. Results aren't stored in history; `testsJson` isn't in OpenAPI export.
 
 ### 2026-12-24 — Response examples (UI + MCP), zod 4, faster check workflow
 **User asked:** Do zod and the CI check, then saving responses as examples; is it needed on MCP too?
