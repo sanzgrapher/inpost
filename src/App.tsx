@@ -5762,22 +5762,34 @@ function App() {
                     <div className="history-group-label">{label}</div>
                     <ul className="tree">
                       {rows.map((h) => (
-                        <li key={h.id} className="history-row">
+                        <li
+                          key={h.id}
+                          className={`history-row ${
+                            parseHistTab(selectedId) === h.id ? "active" : ""
+                          }`}
+                        >
                           <button
                             type="button"
-                            className={`history-entry ${
-                              parseHistTab(selectedId) === h.id ? "active" : ""
-                            }`}
+                            className="history-entry"
                             onClick={() => openHistoryTab(h)}
                           >
                             <span className={methodClass(h.method)}>
                               {methodLabel(h.method)}
                             </span>
                             <span className="history-entry-main">
-                              <span className="history-entry-title">
-                                {historyTitle(h, requestTitles)}
+                              <span className="history-entry-line">
+                                <span className="history-entry-title">
+                                  {historyTitle(h, requestTitles)}
+                                </span>
+                                <span
+                                  className={`hist-status ${
+                                    h.error || (h.status ?? 0) >= 400 ? "bad" : "ok"
+                                  }`}
+                                >
+                                  {h.error ? "ERR" : h.status}
+                                </span>
                               </span>
-                              <span className="history-entry-meta">
+                              <span className="history-entry-line">
                                 <span className="history-entry-url truncate">
                                   {h.url}
                                 </span>
@@ -5785,11 +5797,6 @@ function App() {
                                   {formatHistoryTime(h.createdAt, label)}
                                 </span>
                               </span>
-                            </span>
-                            <span
-                              className={`hist-status ${h.error ? "bad" : "ok"}`}
-                            >
-                              {h.error ? "ERR" : h.status}
                             </span>
                           </button>
                           <button

@@ -81,6 +81,7 @@
 **Did:** Branch `feat/response-examples`.
 - **Examples:** bookmark button in the response bar → named copy of the run; new **Examples** tab (view, open snapshot, delete). Stored as `request_history` rows with `example_name`; history lists and clears skip them, a trigger deletes them with their request. MCP: `save_response_example`, `list_response_examples` (leaves out sent auth), `delete_response_example`; `get_history` works with an example id.
 - **Fix:** capping a stored body at 256 KiB could panic inside a multi-byte character.
+- **History rail rows:** status and time share one right edge, 4xx/5xx are red, copy button sits inside the row highlight.
 - **zod 4** in `mcp` (npm audit clean). **check.yml:** Rust cache, 5 min limit on apt, 20 min on the job.
 - v0.1.3 tagged from `main` after `check` passed.
 **Needs next:** User click-test; confirm the v0.1.3 installers, notes, close #1. Not built: rename an example, OpenAPI export of examples. Then response asserts.
