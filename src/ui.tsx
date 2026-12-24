@@ -8,7 +8,9 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type CSSProperties,
   type ReactNode,
+  type RefObject,
 } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, X } from "lucide-react";
@@ -78,6 +80,38 @@ export function TextField({
   );
 }
 
+/** Fixed position for a menu rendered in document.body, so no pane or modal clips it. */
+function useMenuPos(anchor: RefObject<HTMLElement | null>, show: boolean) {
+  const [pos, setPos] = useState<CSSProperties | null>(null);
+  useLayoutEffect(() => {
+    if (!show) {
+      setPos(null);
+      return;
+    }
+    function place() {
+      const r = anchor.current?.getBoundingClientRect();
+      if (!r) return;
+      const below = window.innerHeight - r.bottom;
+      setPos({
+        left: r.left,
+        width: r.width,
+        ...(below < 250 && r.top > below
+          ? { bottom: window.innerHeight - r.top + 4 }
+          : { top: r.bottom + 4 }),
+      });
+    }
+    place();
+    window.addEventListener("resize", place);
+    // Capture scroll from any ancestor (headers pane, etc.)
+    window.addEventListener("scroll", place, true);
+    return () => {
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, true);
+    };
+  }, [anchor, show]);
+  return pos;
+}
+
 export function Select({
   value,
   options,
@@ -97,17 +131,20 @@ export function Select({
 }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const menuPos = useMenuPos(rootRef, open && !disabled);
   const current = options.find((o) => o.id === value);
 
   useEffect(() => {
     if (!open) return;
     function onDoc(e: MouseEvent) {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
-        setOpen(false);
-      }
+      const t = e.target as Node;
+      if (rootRef.current?.contains(t) || menuRef.current?.contains(t)) return;
+      setOpen(false);
     }
-    document.addEventListener("mousedown", onDoc);
-    return () => document.removeEventListener("mousedown", onDoc);
+    // Capture: Modal stops mousedown from bubbling to document.
+    document.addEventListener("mousedown", onDoc, true);
+    return () => document.removeEventListener("mousedown", onDoc, true);
   }, [open]);
 
   return (
@@ -132,8 +169,8 @@ export function Select({
           <ChevronDown {...Ism} />
         </span>
       </button>
-      {open && !disabled && (
-        <div className="ui-select-menu">
+      {menuPos && createPortal(
+        <div className="ui-select-menu" ref={menuRef} style={menuPos}>
           {options.map((o) => (
             <button
               key={o.id}
@@ -147,7 +184,8 @@ export function Select({
               {o.label}
             </button>
           ))}
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );
@@ -174,11 +212,6 @@ export function SuggestInput({
 }) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
-  const [menuPos, setMenuPos] = useState<{
-    top: number;
-    left: number;
-    width: number;
-  } | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -201,27 +234,7 @@ export function SuggestInput({
 
   const show = open && !readOnly && filtered.length > 0;
 
-  function placeMenu() {
-    const el = inputRef.current;
-    if (!el) return;
-    const r = el.getBoundingClientRect();
-    setMenuPos({ top: r.bottom + 4, left: r.left, width: r.width });
-  }
-
-  useLayoutEffect(() => {
-    if (!show) {
-      setMenuPos(null);
-      return;
-    }
-    placeMenu();
-    window.addEventListener("resize", placeMenu);
-    // Capture scroll from any ancestor (headers pane, etc.)
-    window.addEventListener("scroll", placeMenu, true);
-    return () => {
-      window.removeEventListener("resize", placeMenu);
-      window.removeEventListener("scroll", placeMenu, true);
-    };
-  }, [show, value]);
+  const menuPos = useMenuPos(inputRef, show);
 
   useEffect(() => setActive(0), [filtered, open]);
 
@@ -304,11 +317,7 @@ export function SuggestInput({
             className="ui-suggest-menu"
             ref={listRef}
             role="listbox"
-            style={{
-              top: menuPos.top,
-              left: menuPos.left,
-              width: Math.max(menuPos.width, 180),
-            }}
+            style={{ ...menuPos, minWidth: 180 }}
           >
             {filtered.map((s, i) => (
               <button

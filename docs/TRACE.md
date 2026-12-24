@@ -75,6 +75,11 @@
 
 ## Trace log (newest first)
 
+### 2026-12-24 — Fixes from click-testing: clipped dropdown, lost file rows, system file picker
+**User asked:** Auth type menu cut off in the modal; file row disappears on save; file picker isn't the desktop's own; would a file preview be useful?
+**Did:** `Select` menus render in `document.body` (shared `useMenuPos` with `SuggestInput`), flip up near the bottom and close on clicks inside a modal. Form rows with a value but no key are kept on save (UI + `kv_rows`), marked "Key required"; sending a file without a key is an error instead of a silent drop. `tauri-plugin-dialog` uses `xdg-portal` on Linux (desktop's picker, `zenity` fallback). Verified: Rust tests, UI in a browser with a stubbed backend, smoke test. The portal picker itself needs a click by the user.
+**Needs next:** Confirm the picker opens Folio on Omarchy. File thumbnail preview left out (needs file read access for the webview, little gain).
+
 ### 2026-12-24 — Dev app separated from installed app, smaller builds, npm audit
 **User asked:** Proceed with the three remaining setup items, then push the branch as a backup.
 **Did:** Debug builds use `com.inpost.desktop.dev` for database, MCP session and webview storage, and show "Inpost Dev" (`APP_ID` in `db.rs`, context override in `lib.rs`). `preflight.sh` and README point at `target/release/bundle`. Dev profile drops dependency debug info (`target/debug` 6.2 GB → 1.9 GB). npm audit fixed for the app; `mcp` keeps one (zod 3 → 4 is breaking). Verified: 42 Rust tests, 9 TS self-checks, debug + release builds, and both apps running side by side with separate data, including MCP over stdio.

@@ -100,7 +100,15 @@ pub fn kv_rows(json: &str) -> Result<Vec<KvRow>, String> {
             .collect::<Result<_, _>>()?,
         _ => return Err("expected a JSON array of {key,value,enabled} rows".into()),
     };
-    Ok(rows.into_iter().filter(|r| !r.key.is_empty()).collect())
+    // Half-filled form rows (typed text/file) stay so saving never loses them; the wire skips them.
+    Ok(rows
+        .into_iter()
+        .filter(|r| match r.kind.as_deref() {
+            Some("file") => true,
+            Some(_) => !(r.key.is_empty() && r.value.is_empty()),
+            None => !r.key.is_empty(),
+        })
+        .collect())
 }
 
 /// Canonical storage form `[{key,value,enabled,type?}]`; `Err` for anything unreadable.
@@ -113,7 +121,7 @@ pub fn parse_kv_pairs(json: &str) -> Vec<(String, String)> {
     kv_rows(json)
         .unwrap_or_default()
         .into_iter()
-        .filter(|r| r.enabled)
+        .filter(|r| r.enabled && !r.key.is_empty())
         .map(|r| (r.key, r.value))
         .collect()
 }
@@ -166,7 +174,10 @@ pub fn encode_multipart(
             .as_bytes(),
         );
     }
-    for (k, path) in files.iter().filter(|(k, _)| !k.is_empty()) {
+    for (k, path) in files.iter().filter(|(k, p)| !(k.is_empty() && p.trim().is_empty())) {
+        if k.trim().is_empty() {
+            return Err(format!("multipart file {path}: enter a key (the form field name) for it"));
+        }
         if path.trim().is_empty() {
             return Err(format!("multipart file \"{k}\": no file chosen"));
         }
@@ -628,6 +639,12 @@ mod tests {
             normalize_pairs(r#"[["avatar","a.png","file"]]"#).unwrap(),
             r#"[{"key":"avatar","value":"a.png","enabled":true,"type":"file"}]"#
         );
+        // Form rows without a key yet survive a save, but blank ones don't.
+        let half = r#"[{"key":"","value":"/a.png","enabled":true,"type":"file"},{"key":"","value":"x","enabled":true,"type":"text"}]"#;
+        assert_eq!(normalize_pairs(half).unwrap(), half);
+        assert_eq!(normalize_pairs(r#"[{"key":"","value":"","type":"text"}]"#).unwrap(), "[]");
+        let (_, files) = form_rows(half);
+        assert!(encode_multipart(&[], &files).unwrap_err().contains("enter a key"));
         assert!(normalize_pairs("Accept: application/json").is_err());
         assert!(normalize_pairs(r#""Accept""#).is_err());
         assert!(normalize_pairs(r#"["Accept"]"#).is_err());

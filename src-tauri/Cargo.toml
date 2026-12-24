@@ -25,7 +25,8 @@ uuid = { version = "1", features = ["v4"] }
 dirs = "6"
 tiny_http = "0.12"
 inpost-core = { path = "../crates/inpost-core" }
-tauri-plugin-dialog = "2"
+# xdg-portal: the desktop's own file picker on Linux (default is a bare GTK3 dialog).
+tauri-plugin-dialog = { version = "2", default-features = false, features = ["xdg-portal"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 webkit2gtk = "2.0"

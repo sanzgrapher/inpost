@@ -547,7 +547,7 @@ function pairsReadable(json: string | null | undefined): boolean {
 function pairsToJson(pairs: Pair[], withType = false): string {
   return JSON.stringify(
     pairs
-      .filter((p) => p.key.trim())
+      .filter((p) => p.key.trim() || (withType && (p.value || p.type === "file")))
       .map((p) => ({
         key: p.key.trim(),
         value: p.value,
@@ -557,7 +557,7 @@ function pairsToJson(pairs: Pair[], withType = false): string {
   );
 }
 
-/** Body form pairs — keep `type` so multipart Text/File survives reload. */
+/** Body form pairs — keep `type` and half-filled rows so multipart Text/File survives save. */
 function bodyPairsToJson(pairs: Pair[]): string {
   return pairsToJson(pairs, true);
 }
@@ -843,8 +843,9 @@ function MultipartTable({
               aria-label="Enable part"
             />
             <input
-              className="mp-key"
-              placeholder="Key"
+              className={`mp-key ${p.value && !p.key.trim() ? "missing" : ""}`.trim()}
+              placeholder={p.value ? "Key required" : "Key"}
+              aria-invalid={(!!p.value && !p.key.trim()) || undefined}
               value={p.key}
               onChange={(e) => update(i, { key: e.target.value })}
             />
@@ -3801,7 +3802,10 @@ function App() {
       body: req.body || null,
       bodyType: req.bodyType ?? "none",
       bodyPairs: pairsForSend(form.filter((p) => p.type !== "file")),
-      bodyFiles: pairsForSend(form.filter((p) => p.type === "file")),
+      // Keyless files go along so the send fails with a reason instead of dropping them.
+      bodyFiles: form
+        .filter((p) => p.type === "file" && p.enabled !== false)
+        .map((p): [string, string] => [p.key, p.value]),
       authType: auth.authType,
       authJson: auth.authJson,
       pathVars: pairsForSend(parsePairs(req.pathVarsJson || "[]")),

@@ -1593,11 +1593,6 @@ body.opentab-reordering .opentab:not(.dragging) {
   border-color: var(--border);
 }
 
-.opentabs-env .ui-select-option {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 
 
 .collection-forest {
@@ -2997,6 +2992,10 @@ body.sash-dragging .sidebar {
   font-family: var(--mono);
   font-size: 12px;
   color: var(--text);
+}
+
+.mp-row input.mp-key.missing {
+  border-color: #dc2626;
 }
 
 .mp-key:focus,
