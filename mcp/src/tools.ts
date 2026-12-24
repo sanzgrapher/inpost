@@ -453,7 +453,7 @@ export function registerTools(server: McpServer) {
     {
       environmentId: z.string().min(1).describe("Id from list_environments (non-global)"),
       vars: z
-        .record(z.string())
+        .record(z.string(), z.string())
         .describe('Variables to merge, e.g. { "bookingId": "1418", "token": "…" }'),
     },
     async ({ environmentId, vars }) =>
@@ -504,7 +504,7 @@ export function registerTools(server: McpServer) {
           "Non-global environment id from list_environments. Omit = use active env. Pass Local id then Prod id on two calls to compare the same request.",
         ),
       vars: z
-        .record(z.string())
+        .record(z.string(), z.string())
         .optional()
         .describe(
           "Optional one-shot {{var}} overrides for this run only (not persisted). Extractors still persist into the environment.",
@@ -535,7 +535,7 @@ export function registerTools(server: McpServer) {
         .optional()
         .describe("Non-global env id; omit = active. Does not flip UI active."),
       vars: z
-        .record(z.string())
+        .record(z.string(), z.string())
         .optional()
         .describe("Optional one-shot overrides for the whole run (seed vars before step 1)."),
       stopOnError: z
@@ -563,7 +563,7 @@ export function registerTools(server: McpServer) {
     {
       collectionId: z.string().min(1),
       environmentId: z.string().optional(),
-      vars: z.record(z.string()).optional(),
+      vars: z.record(z.string(), z.string()).optional(),
       stopOnError: z.boolean().optional(),
     },
     async ({ collectionId, environmentId, vars, stopOnError }) =>
