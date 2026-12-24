@@ -1252,9 +1252,18 @@ function SettingsView({
     null,
   );
   const [filter, setFilter] = useState("");
+  const [trustSystemCerts, setTrustSystemCerts] = useState<boolean | null>(null);
+
+  async function applyTrustSystemCerts(on: boolean) {
+    await invoke("set_trust_system_certs", { on });
+    setTrustSystemCerts(on);
+  }
 
   useEffect(() => {
     let cancelled = false;
+    invoke<boolean>("get_trust_system_certs")
+      .then((on) => !cancelled && setTrustSystemCerts(on))
+      .catch(() => {});
     invoke<string>("mcp_stdio_path")
       .then((p) => {
         if (!cancelled) setStdioPath(p);
@@ -1570,6 +1579,44 @@ function SettingsView({
                       );
                     }}
                   />
+                </div>
+              </div>
+            </div>
+
+            <h3 className="settings-group">Requests</h3>
+            <div className="settings-stack">
+              <div className="settings-card">
+                <div className="settings-item">
+                  <div className="settings-item-text">
+                    <div className="settings-item-title">
+                      Trust system certificates
+                    </div>
+                    <div className="settings-item-desc">
+                      Also accept HTTPS certificates from authorities installed on
+                      this computer, such as mkcert or your company&apos;s. While
+                      off, only public authorities are trusted.
+                    </div>
+                  </div>
+                  <div
+                    className="settings-seg"
+                    role="group"
+                    aria-label="Trust system certificates"
+                  >
+                    <button
+                      type="button"
+                      className={trustSystemCerts === false ? "active" : ""}
+                      onClick={() => void applyTrustSystemCerts(false)}
+                    >
+                      Off
+                    </button>
+                    <button
+                      type="button"
+                      className={trustSystemCerts ? "active" : ""}
+                      onClick={() => void applyTrustSystemCerts(true)}
+                    >
+                      On
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>

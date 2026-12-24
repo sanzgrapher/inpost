@@ -181,8 +181,21 @@ fn delete_environment(
 }
 
 #[tauri::command]
-fn send_http_request(input: SendRequestInput) -> Result<SendRequestResult, String> {
-    http_exec::send(input)
+fn send_http_request(
+    state: tauri::State<'_, Arc<Db>>,
+    input: SendRequestInput,
+) -> Result<SendRequestResult, String> {
+    http_exec::send(input, state.trust_system_certs()?)
+}
+
+#[tauri::command]
+fn get_trust_system_certs(state: tauri::State<'_, Arc<Db>>) -> Result<bool, String> {
+    state.trust_system_certs()
+}
+
+#[tauri::command]
+fn set_trust_system_certs(state: tauri::State<'_, Arc<Db>>, on: bool) -> Result<(), String> {
+    state.set_trust_system_certs(on)
 }
 
 #[tauri::command]
@@ -606,6 +619,8 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            get_trust_system_certs,
+            set_trust_system_certs,
             list_workspaces,
             create_workspace,
             rename_workspace,

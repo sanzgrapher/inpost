@@ -905,7 +905,7 @@ fn execute_and_record(
         path_vars,
         active_vars: active.clone(),
         global_vars: global.clone(),
-    });
+    }, db.trust_system_certs()?);
 
     let mut extracted = HashMap::new();
     if let Ok(ref r) = result {

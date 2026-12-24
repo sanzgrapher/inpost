@@ -199,6 +199,10 @@ fn seed_workspace_envs(conn: &Connection, workspace_id: &str) -> Result<(), Stri
 fn migrate(conn: &Connection) -> Result<(), String> {
     conn.execute_batch(
         "
+        CREATE TABLE IF NOT EXISTS settings (
+          key TEXT PRIMARY KEY,
+          value TEXT NOT NULL
+        );
         CREATE TABLE IF NOT EXISTS collections (
           id TEXT PRIMARY KEY,
           name TEXT NOT NULL
@@ -644,6 +648,27 @@ fn next_sort_order(
 }
 
 impl Db {
+    /// On unless turned off in Settings; lives here (not localStorage) so MCP runs obey it too.
+    pub fn trust_system_certs(&self) -> Result<bool, String> {
+        let conn = self.0.lock().map_err(|e| e.to_string())?;
+        conn.query_row(
+            "SELECT NOT EXISTS (SELECT 1 FROM settings WHERE key = 'trustSystemCerts' AND value = '0')",
+            [],
+            |r| r.get(0),
+        )
+        .map_err(|e| e.to_string())
+    }
+
+    pub fn set_trust_system_certs(&self, on: bool) -> Result<(), String> {
+        let conn = self.0.lock().map_err(|e| e.to_string())?;
+        conn.execute(
+            "INSERT OR REPLACE INTO settings (key, value) VALUES ('trustSystemCerts', ?1)",
+            params![if on { "1" } else { "0" }],
+        )
+        .map_err(|e| e.to_string())?;
+        Ok(())
+    }
+
     pub fn list_workspaces(&self) -> Result<Vec<Workspace>, String> {
         let conn = self.0.lock().map_err(|e| e.to_string())?;
         let mut stmt = conn
@@ -1738,6 +1763,16 @@ mod tests {
         let conn = Connection::open_in_memory().expect("mem");
         migrate(&conn).expect("migrate");
         Db(Mutex::new(conn))
+    }
+
+    #[test]
+    fn trust_system_certs_defaults_on_and_persists() {
+        let db = mem_db();
+        assert!(db.trust_system_certs().unwrap());
+        db.set_trust_system_certs(false).unwrap();
+        assert!(!db.trust_system_certs().unwrap());
+        db.set_trust_system_certs(true).unwrap();
+        assert!(db.trust_system_certs().unwrap());
     }
 
     #[test]

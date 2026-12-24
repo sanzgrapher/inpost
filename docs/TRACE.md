@@ -75,6 +75,11 @@
 
 ## Trace log (newest first)
 
+### 2026-12-24 — Trust system certificates (setting)
+**User asked:** Make Inpost trust system CAs so `https://*.test` works, as a setting, since other users may not have such certificates.
+**Did:** Settings → General → Requests → **Trust system certificates**, default on; bundled public roots always stay trusted. Stored in a new SQLite `settings` table so UI and MCP sends share it. reqwest feature `rustls-tls-native-roots`. Connection errors now include the cause, plus a hint for untrusted certificates. Verified with a debug build through the bridge: two `.test` sites 200 when on, clear error when off, `example.com` 200 in both. Settings toggle not clicked in the UI yet.
+**Needs next:** Click-check the toggle. Not built: custom CA file, client certificates, turning verification off (Postman/Bruno/Insomnia offer some of these). Remaining setup items unchanged (dev/daily separation, `preflight.sh`, `target/` cleanup, npm audit, v0.1.3).
+
 ### 2026-12-24 — Project pins, Tauri version alignment, first build on Arch
 **User asked:** Continue the setup after installing `rustup`.
 **Did:** Added `.mise.toml` (Node 22), `rust-toolchain.toml` (`stable`, minimal) and `DEV.md`. Aligned crates with npm: tauri 2.11.5→2.12.7, tauri-plugin-dialog 2.7.3→2.8.4 (`Cargo.lock` only). Green: 41 Rust tests, 9 TS self-checks, tsc, `tauri build --no-bundle`. Smoke-tested the release binary on Hyprland (native Wayland, temp `XDG_DATA_HOME`) through the bridge: auth inherit (collection, folder override, none), multipart file bytes, missing file error. Not clicked through: Authorization modal, native file picker, cURL paste, Copy as cURL.

@@ -176,11 +176,36 @@ pub fn to_curl(input: SendRequestInput) -> Result<String, String> {
     ))
 }
 
-pub fn send(input: SendRequestInput) -> Result<SendRequestResult, String> {
+/// reqwest's own message stops at "error sending request"; the reason is in the source chain.
+fn send_error(e: reqwest::Error, system_certs: bool) -> String {
+    let mut msg = e.to_string();
+    let mut src = std::error::Error::source(&e);
+    while let Some(s) = src {
+        let s_text = s.to_string();
+        if !msg.contains(&s_text) {
+            msg.push_str(": ");
+            msg.push_str(&s_text);
+        }
+        src = s.source();
+    }
+    if msg.contains("UnknownIssuer") {
+        msg.push_str(if system_certs {
+            ". The server's certificate isn't trusted on this computer: install its CA certificate in the system trust store, then send again."
+        } else {
+            ". The server's certificate isn't from a public authority: if its CA is installed on this computer, turn on Settings → General → Trust system certificates."
+        });
+    }
+    msg
+}
+
+/// `system_certs`: also trust CAs installed on this computer (mkcert, company CAs),
+/// on top of the bundled public ones.
+pub fn send(input: SendRequestInput, system_certs: bool) -> Result<SendRequestResult, String> {
     let Prepared { method, url, headers, body: wire_body, .. } = prepare(&input, true)?;
 
     let client = reqwest::blocking::Client::builder()
         .timeout(std::time::Duration::from_secs(60))
+        .tls_built_in_native_certs(system_certs)
         .build()
         .map_err(|e| e.to_string())?;
 
@@ -210,7 +235,7 @@ pub fn send(input: SendRequestInput) -> Result<SendRequestResult, String> {
     }
 
     let started = Instant::now();
-    let response = builder.send().map_err(|e| e.to_string())?;
+    let response = builder.send().map_err(|e| send_error(e, system_certs))?;
     let elapsed_ms = started.elapsed().as_millis() as u64;
 
     let status = response.status().as_u16();
@@ -289,7 +314,7 @@ mod tests {
             path_vars: vec![],
             active_vars: vars,
             global_vars: HashMap::new(),
-        })
+        }, true)
         .unwrap_err()
     }
 
