@@ -33,6 +33,8 @@ type Props = {
   globalPairs?: Pair[];
   onSaveVar: (name: string, value: string) => void | Promise<void>;
   onOpenEnv?: (envId: string) => void;
+  /** Return true to take over the paste (e.g. a cURL command). */
+  onPasteText?: (text: string) => boolean;
 };
 
 type HoverState = {
@@ -56,6 +58,7 @@ export function UrlField({
   globalPairs = [],
   onSaveVar,
   onOpenEnv,
+  onPasteText,
 }: Props) {
   const uid = useId();
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -264,6 +267,11 @@ export function UrlField({
         onChange={(e) => {
           if (readOnly) return;
           commit(e.target.value);
+        }}
+        onPaste={(e) => {
+          if (readOnly || !onPasteText) return;
+          // Read before the input flattens newlines (multi-line cURL).
+          if (onPasteText(e.clipboardData.getData("text"))) e.preventDefault();
         }}
         onFocus={() => {
           if (readOnly) return;

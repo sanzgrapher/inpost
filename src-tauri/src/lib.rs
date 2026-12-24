@@ -240,6 +240,38 @@ fn apply_response_extractors(
     Ok(extracted)
 }
 
+#[tauri::command]
+fn get_parent_auth(
+    state: tauri::State<'_, Arc<Db>>,
+    kind: String,
+    id: String,
+) -> Result<(String, String), String> {
+    state.parent_auth(&kind, &id)
+}
+
+#[tauri::command]
+fn set_parent_auth(
+    state: tauri::State<'_, Arc<Db>>,
+    kind: String,
+    id: String,
+    auth_type: String,
+    auth_json: String,
+) -> Result<(), String> {
+    state.set_parent_auth(&kind, &id, &auth_type, &auth_json)
+}
+
+/// Resolve a request's `inherit` auth from its folder chain / collection.
+#[tauri::command]
+fn effective_auth(
+    state: tauri::State<'_, Arc<Db>>,
+    auth_type: String,
+    auth_json: String,
+    collection_id: String,
+    folder_id: Option<String>,
+) -> Result<db::EffectiveAuth, String> {
+    state.effective_auth(&auth_type, &auth_json, &collection_id, folder_id.as_deref())
+}
+
 /// Response-pane filter: JSONPath over a JSON body → pretty JSON of the match.
 #[tauri::command]
 fn json_path_filter(body: String, path: String) -> Result<String, String> {
@@ -247,6 +279,16 @@ fn json_path_filter(body: String, path: String) -> Result<String, String> {
         serde_json::from_str(body.trim()).map_err(|_| "response is not JSON".to_string())?;
     let v = inpost_core::extract::json_path_get(&root, &path)?;
     serde_json::to_string_pretty(&v).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn request_as_curl(input: http_exec::SendRequestInput) -> Result<String, String> {
+    http_exec::to_curl(input)
+}
+
+#[tauri::command]
+fn parse_curl(command: String) -> Result<inpost_core::curl::CurlImport, String> {
+    inpost_core::curl::parse_curl(&command)
 }
 
 #[tauri::command]
@@ -520,6 +562,7 @@ fn clear_workspace_history(
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let db = Arc::new(db::open()?);
             let bridge = bridge::start(Arc::clone(&db), app.handle().clone())?;
@@ -589,6 +632,11 @@ pub fn run() {
             resolve_env_maps,
             apply_response_extractors,
             json_path_filter,
+            request_as_curl,
+            parse_curl,
+            get_parent_auth,
+            set_parent_auth,
+            effective_auth,
             run_folder,
             run_collection,
             mcp_stdio_path,

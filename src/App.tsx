@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import { createPortal } from "react-dom";
 import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
+import { open as openFileDialog } from "@tauri-apps/plugin-dialog";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { openUrl } from "@tauri-apps/plugin-opener";
@@ -57,6 +58,7 @@ import {
   type IndexItem,
 } from "./searchQuery";
 import { VarField, type EnvVarHoverProps } from "./EnvVarHover";
+import { AuthFields } from "./AuthFields";
 import { SHORTCUTS, isInspectKey, matchShortcut, nextInCycle, type ShortcutAction } from "./shortcuts";
 import {
   entriesToClose,
@@ -92,7 +94,6 @@ import {
   COMMON_HEADERS,
   autoHeaders,
   headerNameError,
-  parseAuthJson,
   parseHistoryHeaders,
   pathVarNames,
   syncContentType,
@@ -200,6 +201,17 @@ type Environment = {
   isActive: boolean;
   varsJson: string;
 };
+type ParentAuthKind = "collection" | "folder";
+/** `effective_auth`: what goes on the wire for an `inherit` request, and where it came from. */
+type EffectiveAuth = {
+  authType: string;
+  authJson: string;
+  source: string;
+  sourceKind: string;
+  sourceId: string;
+};
+const authTypeLabel = (t: string) =>
+  AUTH_TYPE_OPTIONS.find((o) => o.id === t)?.label ?? t;
 type SendResult = {
   status: number;
   statusText: string;
@@ -571,7 +583,7 @@ function asBodyType(s: string | undefined | null): BodyType {
 }
 
 function asAuthType(s: string | undefined | null): AuthType {
-  if (s === "bearer" || s === "basic" || s === "apikey" || s === "none") {
+  if (s === "bearer" || s === "basic" || s === "apikey" || s === "none" || s === "inherit") {
     return s;
   }
   return "none";
@@ -795,8 +807,6 @@ function MultipartTable({
   onChange: (next: Pair[]) => void;
   envHover?: EnvVarHoverProps;
 }) {
-  const fileRefs = useRef<Record<number, HTMLInputElement | null>>({});
-
   function ensureTrailing(next: Pair[]) {
     const last = next[next.length - 1];
     if (last && (last.key || last.value || last.type === "file")) {
@@ -858,24 +868,15 @@ function MultipartTable({
                 <button
                   type="button"
                   className="mp-file-btn"
-                  onClick={() => fileRefs.current[i]?.click()}
+                  title={p.value || undefined}
+                  onClick={() =>
+                    void openFileDialog({ multiple: false, directory: false }).then(
+                      (path) => typeof path === "string" && update(i, { value: path }),
+                    )
+                  }
                 >
-                  {p.value ? p.value : "Choose file…"}
+                  {p.value ? p.value.split(/[\\/]/).pop() : "Choose file…"}
                 </button>
-                <input
-                  ref={(el) => {
-                    fileRefs.current[i] = el;
-                  }}
-                  type="file"
-                  hidden
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    // ponytail: webview file input only gives a display name, not a
-                    // filesystem path — wire bytes on send still deferred.
-                    update(i, { value: f?.name ?? "" });
-                    e.target.value = "";
-                  }}
-                />
                 {p.value && (
                   <button
                     type="button"
@@ -2128,7 +2129,17 @@ function App() {
   } | null>(null);
   const [updateToast, setUpdateToast] = useState<LatestRelease | null>(null);
   const [runToast, setRunToast] = useState<string | null>(null);
+  const [copiedCurlId, setCopiedCurlId] = useState<string | null>(null);
   const [runBusy, setRunBusy] = useState(false);
+  const [inheritedAuth, setInheritedAuth] = useState<EffectiveAuth | null>(null);
+  const [parentAuthRev, setParentAuthRev] = useState(0);
+  const [parentAuthEdit, setParentAuthEdit] = useState<{
+    kind: ParentAuthKind;
+    id: string;
+    name: string;
+    authType: AuthType;
+    authJson: string;
+  } | null>(null);
 
   // Auto-dismiss the export toast; a manual Dismiss button also clears it.
   useEffect(() => {
@@ -3094,7 +3105,26 @@ function App() {
       ? bodyPairs.some((p) => p.enabled !== false && p.key.trim())
       : bodyType !== "none" && Boolean(draft?.body?.trim());
   const authType = asAuthType(draft?.authType);
-  const authFields = parseAuthJson(draft?.authJson ?? "{}");
+
+  // Inherited auth preview for the Auth / Headers tabs; send() resolves again server-side.
+  useEffect(() => {
+    if (!draft || authType !== "inherit") {
+      setInheritedAuth(null);
+      return;
+    }
+    let cancelled = false;
+    invoke<EffectiveAuth>("effective_auth", {
+      authType: "inherit",
+      authJson: "{}",
+      collectionId: draft.collectionId,
+      folderId: draft.folderId ?? null,
+    })
+      .then((a) => !cancelled && setInheritedAuth(a))
+      .catch(() => !cancelled && setInheritedAuth(null));
+    return () => {
+      cancelled = true;
+    };
+  }, [draft?.id, draft?.collectionId, draft?.folderId, authType, parentAuthRev]);
 
   function setBodyType(next: BodyType) {
     if (!draft) return;
@@ -3107,16 +3137,26 @@ function App() {
     setDraft({
       ...draft,
       authType: next,
-      authJson: next === "none" ? "{}" : draft.authJson || "{}",
+      authJson: next === "none" || next === "inherit" ? "{}" : draft.authJson || "{}",
     });
   }
 
-  function patchAuth(patch: Record<string, string>) {
-    if (!draft) return;
-    setDraft({
-      ...draft,
-      authJson: JSON.stringify({ ...authFields, ...patch }),
+  async function openParentAuth(kind: ParentAuthKind, id: string, name: string) {
+    const [t, j] = await invoke<[string, string]>("get_parent_auth", { kind, id });
+    setParentAuthEdit({ kind, id, name, authType: asAuthType(t), authJson: j });
+  }
+
+  async function saveParentAuth() {
+    if (!parentAuthEdit) return;
+    const { kind, id, authType: t, authJson: j } = parentAuthEdit;
+    await invoke("set_parent_auth", {
+      kind,
+      id,
+      authType: t,
+      authJson: t === "none" || t === "inherit" ? "{}" : j,
     });
+    setParentAuthEdit(null);
+    setParentAuthRev((n) => n + 1);
   }
 
   function onUrlChange(next: string) {
@@ -3125,6 +3165,44 @@ function App() {
     setUrlBase(base);
     setQuery((prev) => mergeQueryFromUrl(prev, q));
     setPathPairs((prev) => mergePathPairs(base, prev));
+  }
+
+  /** Pasting a `curl …` command into the URL bar replaces the request with it. */
+  function importCurl(text: string): boolean {
+    if (!draft || !/^\s*curl(\.exe)?\s/i.test(text)) return false;
+    type CurlImport = {
+      method: string;
+      url: string;
+      headers: [string, string][];
+      bodyType: BodyType;
+      body: string;
+      form: unknown[];
+      authType: AuthType | null;
+      authJson: string;
+    };
+    invoke<CurlImport>("parse_curl", { command: text })
+      .then((c) => {
+        const hdrs = c.headers.map(([key, value]) => ({ key, value, enabled: true }));
+        const blank = { key: "", value: "", enabled: true };
+        setHeaders(
+          hdrs.some((h) => h.key.toLowerCase() === "content-type")
+            ? [...hdrs, blank]
+            : syncContentType(hdrs, c.bodyType),
+        );
+        setBodyPairs(c.form.length ? [...parsePairs(JSON.stringify(c.form)), blank] : [blank]);
+        setDraft((d) =>
+          d && {
+            ...d,
+            method: c.method,
+            bodyType: c.bodyType,
+            body: c.body,
+            ...(c.authType ? { authType: c.authType, authJson: c.authJson } : {}),
+          },
+        );
+        onUrlChange(c.url);
+      })
+      .catch((e) => setError(`cURL import: ${e}`));
+    return true;
   }
 
   function onUrlFocusChange(focused: boolean) {
@@ -3432,17 +3510,22 @@ function App() {
     return () => document.removeEventListener("mousedown", onDoc);
   }, [historyOpen]);
 
-  async function save() {
-    if (!draft) return null;
-    const request: HttpRequest = {
-      ...normalizeRequest(draft),
+  /** The open request including unsaved editor state. */
+  function editedRequest(d: HttpRequest): HttpRequest {
+    return {
+      ...normalizeRequest(d),
       url: composedUrl,
       headersJson: pairsToJson(headers),
       bodyPairsJson: bodyPairsToJson(bodyPairs),
       pathVarsJson: pairsToJson(pathPairs),
       queryJson: pairsToJson(query),
-      extractorsJson: pairsToJson(parsePairs(draft.extractorsJson ?? "[]")),
+      extractorsJson: pairsToJson(parsePairs(d.extractorsJson ?? "[]")),
     };
+  }
+
+  async function save() {
+    if (!draft) return null;
+    const request = editedRequest(draft);
     const saved = await invoke<HttpRequest>("upsert_request", { request });
     clearConflict(saved.id);
     const loaded = snapFromRequest(saved);
@@ -3652,6 +3735,52 @@ function App() {
     setResTab("body");
   }
 
+  /** Args for `send_http_request` / `request_as_curl`: env maps + inherited auth resolved. */
+  async function sendInputFor(req: HttpRequest) {
+    const [activeVars, globalVars] = await invoke<
+      [Record<string, string>, Record<string, string>]
+    >("resolve_env_maps", { workspaceId });
+    const auth = await invoke<EffectiveAuth>("effective_auth", {
+      authType: req.authType ?? "none",
+      authJson: req.authJson ?? "{}",
+      collectionId: req.collectionId,
+      folderId: req.folderId ?? null,
+    });
+    const form = parsePairs(req.bodyPairsJson || "[]");
+    const input = {
+      method: req.method,
+      url: req.url,
+      headers: pairsForSend(parsePairs(req.headersJson)),
+      body: req.body || null,
+      bodyType: req.bodyType ?? "none",
+      bodyPairs: pairsForSend(form.filter((p) => p.type !== "file")),
+      bodyFiles: pairsForSend(form.filter((p) => p.type === "file")),
+      authType: auth.authType,
+      authJson: auth.authJson,
+      pathVars: pairsForSend(parsePairs(req.pathVarsJson || "[]")),
+      activeVars,
+      globalVars,
+    };
+    return { input, auth };
+  }
+
+  async function copyAsCurl(req: HttpRequest) {
+    try {
+      const { input } = await sendInputFor(
+        draft && req.id === draft.id ? editedRequest(draft) : req,
+      );
+      await navigator.clipboard.writeText(await invoke<string>("request_as_curl", { input }));
+      setCopiedCurlId(req.id);
+      window.setTimeout(() => {
+        setCopiedCurlId(null);
+        setTreeMenu(null);
+      }, 700);
+    } catch (e) {
+      setTreeMenu(null);
+      setError(String(e));
+    }
+  }
+
   async function send() {
     if (!draft) return;
     if (draft.method.toUpperCase() === "WS") {
@@ -3666,24 +3795,9 @@ function App() {
     try {
       const saved = await save();
       if (!saved) return;
-      [activeVars, globalVars] = await invoke<
-        [Record<string, string>, Record<string, string>]
-      >("resolve_env_maps", { workspaceId });
-      const res = await invoke<SendResult>("send_http_request", {
-        input: {
-          method: saved.method,
-          url: saved.url,
-          headers: pairsForSend(parsePairs(saved.headersJson)),
-          body: saved.body || null,
-          bodyType: saved.bodyType ?? "none",
-          bodyPairs: pairsForSend(parsePairs(saved.bodyPairsJson || "[]")),
-          authType: saved.authType ?? "none",
-          authJson: saved.authJson ?? "{}",
-          pathVars: pairsForSend(parsePairs(saved.pathVarsJson || "[]")),
-          activeVars,
-          globalVars,
-        },
-      });
+      const { input, auth } = await sendInputFor(saved);
+      ({ activeVars, globalVars } = input);
+      const res = await invoke<SendResult>("send_http_request", { input });
       setResult(res);
       setResTab("body");
       try {
@@ -3712,6 +3826,8 @@ function App() {
           res.sentHeaders
             ? {
                 ...saved,
+                authType: auth.authType,
+                authJson: auth.authJson,
                 headersJson: JSON.stringify(
                   res.sentHeaders.map(([key, value]) => ({ key, value, enabled: true })),
                 ),
@@ -3790,7 +3906,7 @@ function App() {
       body: "",
       bodyType: "none",
       bodyPairsJson: "[]",
-      authType: "none",
+      authType: "inherit",
       authJson: "{}",
       pathVarsJson: "[]",
       queryJson: "[]",
@@ -4619,6 +4735,7 @@ function App() {
     async () => {},
   );
   bridgeChangedRef.current = async ({ method, path }) => {
+    if (path === "/v1/parent-auth") setParentAuthRev((n) => n + 1);
     await Promise.all([
       refreshWorkspaces(),
       refreshCollections(),
@@ -6249,6 +6366,7 @@ function App() {
                 onMethodChange={(method) => setDraft({ ...draft, method })}
                 url={urlBarValue}
                 onUrlChange={onUrlChange}
+                onUrlPaste={importCurl}
                 onUrlFocusChange={onUrlFocusChange}
                 urlHistoryKey={selectedId ?? ""}
                 urlInputRef={urlRef}
@@ -6341,7 +6459,9 @@ function App() {
                         {id === "body" && bodyHasContent ? (
                           <span className="dot" />
                         ) : null}
-                        {id === "auth" && authType !== "none" ? (
+                        {id === "auth" &&
+                        (authType === "inherit" ? (inheritedAuth?.authType ?? "none") : authType) !==
+                          "none" ? (
                           <span className="dot" />
                         ) : null}
                         {id === "extract" &&
@@ -6426,8 +6546,12 @@ function App() {
                           headers,
                           bodyType: asBodyType(draft.bodyType),
                           body: draft.body,
-                          authType: (draft.authType ?? "none") as AuthType,
-                          authJson: draft.authJson ?? "{}",
+                          authType: asAuthType(
+                            authType === "inherit" ? inheritedAuth?.authType : authType,
+                          ),
+                          authJson:
+                            (authType === "inherit" ? inheritedAuth?.authJson : draft.authJson) ??
+                            "{}",
                         }).map((h, i) => (
                           <div key={`${h.key}-${i}`} className="auto-header-row">
                             <code>{h.key}</code>
@@ -6514,84 +6638,34 @@ function App() {
                             </p>
                           </div>
                         )}
-                        {authType === "bearer" && (
-                          <div className="auth-fields">
-                            <label>
-                              Token
-                              <VarField
-                                className="ui-input"
-                                value={authFields.token ?? ""}
-                                onChange={(token) => patchAuth({ token })}
-                                placeholder="{{token}}"
-                                {...envHover}
-                              />
-                            </label>
-                          </div>
-                        )}
-                        {authType === "basic" && (
-                          <div className="auth-fields">
-                            <label>
-                              Username
-                              <VarField
-                                className="ui-input"
-                                value={authFields.username ?? ""}
-                                onChange={(username) =>
-                                  patchAuth({ username })
-                                }
-                                {...envHover}
-                              />
-                            </label>
-                            <label>
-                              Password
-                              <VarField
-                                className="ui-input"
-                                type="password"
-                                value={authFields.password ?? ""}
-                                onChange={(password) =>
-                                  patchAuth({ password })
-                                }
-                                {...envHover}
-                              />
-                            </label>
-                          </div>
-                        )}
-                        {authType === "apikey" && (
-                          <div className="auth-fields">
-                            <label>
-                              Key
-                              <VarField
-                                className="ui-input"
-                                value={authFields.key ?? ""}
-                                onChange={(key) => patchAuth({ key })}
-                                placeholder="X-Api-Key"
-                                {...envHover}
-                              />
-                            </label>
-                            <label>
-                              Value
-                              <VarField
-                                className="ui-input"
-                                value={authFields.value ?? ""}
-                                onChange={(value) => patchAuth({ value })}
-                                placeholder="{{apiKey}}"
-                                {...envHover}
-                              />
-                            </label>
-                            <label>
-                              Add to
-                              <select
-                                className="ui-input"
-                                value={authFields.in ?? "header"}
-                                onChange={(e) =>
-                                  patchAuth({ in: e.target.value })
+                        {authType === "inherit" && (
+                          <div className="auth-empty">
+                            <p>
+                              {inheritedAuth?.authType && inheritedAuth.authType !== "none"
+                                ? `Using ${authTypeLabel(inheritedAuth.authType)} from “${inheritedAuth.source}”`
+                                : `No auth set on “${inheritedAuth?.source ?? "the collection"}”`}
+                            </p>
+                            {inheritedAuth?.sourceId && (
+                              <Button
+                                onClick={() =>
+                                  void openParentAuth(
+                                    inheritedAuth.sourceKind as ParentAuthKind,
+                                    inheritedAuth.sourceId,
+                                    inheritedAuth.source,
+                                  )
                                 }
                               >
-                                <option value="header">Header</option>
-                                <option value="query">Query param</option>
-                              </select>
-                            </label>
+                                Edit {inheritedAuth.sourceKind} auth
+                              </Button>
+                            )}
                           </div>
                         )}
+                        <AuthFields
+                          authType={authType}
+                          authJson={draft.authJson ?? "{}"}
+                          onChange={(authJson) => setDraft({ ...draft, authJson })}
+                          envHover={envHover}
+                        />
                       </div>
                     )}
                     {reqTab === "extract" && (
@@ -7050,6 +7124,17 @@ function App() {
                 >
                   Run collection
                 </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    const c = collections.find((x) => x.id === treeMenu.id);
+                    setTreeMenu(null);
+                    if (c) void openParentAuth("collection", c.id, c.name);
+                  }}
+                >
+                  Authorization…
+                </button>
                 <div className="explorer-menu-sep" />
                 <button
                   type="button"
@@ -7114,6 +7199,17 @@ function App() {
                   }}
                 >
                   Run folder
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    const f = folders.find((x) => x.id === treeMenu.id);
+                    setTreeMenu(null);
+                    if (f) void openParentAuth("folder", f.id, f.name);
+                  }}
+                >
+                  Authorization…
                 </button>
                 <div className="explorer-menu-sep" />
                 <button
@@ -7209,6 +7305,17 @@ function App() {
                   }}
                 >
                   Duplicate
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    const r = requests.find((x) => x.id === treeMenu.id);
+                    if (r) void copyAsCurl(r);
+                    else setTreeMenu(null);
+                  }}
+                >
+                  {copiedCurlId === treeMenu.id ? "Copied" : "Copy as cURL"}
                 </button>
                 <div className="explorer-menu-sep" />
                 <button
@@ -7551,6 +7658,50 @@ function App() {
           </Modal>
         );
       })()}
+
+      {parentAuthEdit && (
+        <Modal
+          open
+          className="parent-auth-modal"
+          title={`Authorization · ${parentAuthEdit.name}`}
+          onClose={() => setParentAuthEdit(null)}
+          footer={
+            <>
+              <Button variant="ghost" onClick={() => setParentAuthEdit(null)}>
+                Cancel
+              </Button>
+              <Button variant="primary" onClick={() => void saveParentAuth()}>
+                Save
+              </Button>
+            </>
+          }
+        >
+          <div className="auth-pane">
+            <p className="muted" style={{ margin: 0 }}>
+              Requests set to “Inherit from parent” inside this {parentAuthEdit.kind} use this auth.
+            </p>
+            <div className="auth-row">
+              <label className="auth-label">Authorization type</label>
+              <Select
+                className="auth-type-select"
+                value={parentAuthEdit.authType}
+                options={AUTH_TYPE_OPTIONS.filter(
+                  (o) => o.id !== "inherit" || parentAuthEdit.kind === "folder",
+                ).map((o) => ({ id: o.id, label: o.label }))}
+                onChange={(id) =>
+                  setParentAuthEdit({ ...parentAuthEdit, authType: asAuthType(id) })
+                }
+              />
+            </div>
+            <AuthFields
+              authType={parentAuthEdit.authType}
+              authJson={parentAuthEdit.authJson}
+              onChange={(authJson) => setParentAuthEdit({ ...parentAuthEdit, authJson })}
+              envHover={envHover}
+            />
+          </div>
+        </Modal>
+      )}
 
       {importOpen && (
         <Modal

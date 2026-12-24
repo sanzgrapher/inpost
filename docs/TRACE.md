@@ -2,7 +2,7 @@
 
 **Purpose:** Living log so any new chat stays on track. Agents **read this first**, then **append** after each user request they work on.
 
-**Last updated:** 2026-11-07 (response JSONPath filter)
+**Last updated:** 2026-11-07 (auth inherit, multipart files, cURL)
 
 ---
 
@@ -21,7 +21,7 @@
 | **MCP ref** | Localhost bridge + `session.json` + bundled `stdio.mjs`; Requestly MCP *packaging* (open MIT SDK) |
 | **Run** | `npm run build:mcp && npm run tauri dev` (or `npm run tauri dev` which runs build:mcp first) |
 | **Check** | `npm run check` → `cargo test -p inpost-core` + `src/searchQuery.ts` / `src/shortcuts.ts` / `src/workspaceSession.ts` / `src/envVar.ts` / `src/envSync.ts` / `src/reqMeta.ts` / `src/tabClose.ts` self-checks |
-| **Dev MCP (WSL)** | `inpost-dev-v9` in `~/.cursor/mcp.json` → dev data dir `stdio.mjs`; bump `vN` after every `mcp/src` change (see AGENTS.md). Windows prod = `inpost` in Windows config |
+| **Dev MCP (WSL)** | `inpost-dev-v11` in `~/.cursor/mcp.json` → dev data dir `stdio.mjs`; bump `vN` after every `mcp/src` change (see AGENTS.md). Windows prod = `inpost` in Windows config |
 | **MCP config** | Keep app open; point Cursor at `~/.local/share/com.inpost.desktop/mcp/stdio.mjs` (Linux) / `%APPDATA%\com.inpost.desktop\mcp\stdio.mjs` (Windows) — or copy from **Settings → MCP** |
 
 ### Key docs
@@ -43,7 +43,9 @@
 - [x] [#2](https://github.com/sanzgrapher/inpost/issues/2) MCP `delete_environment` (shipped `d7376c5`, closed)
 - [x] [#3](https://github.com/sanzgrapher/inpost/issues/3) headers (shipped `a293a3a`, closed)
 - [ ] [#4](https://github.com/sanzgrapher/inpost/issues/4) AppImage WebKit SIGABRT — fix in CI (strip libwayland-client) + crash reload; needs a release + reporter confirmation
-- [ ] Auth inherit-from-folder; multipart file bytes on the wire (UI Text/File done) — [#1](https://github.com/sanzgrapher/inpost/issues/1)
+- [x] Auth inherit-from-folder; multipart file bytes on the wire — [#1](https://github.com/sanzgrapher/inpost/issues/1)
+- [x] cURL import (paste in URL bar) / Copy as cURL
+- [ ] Save response as example; response tests/asserts
 - [x] [#5](https://github.com/sanzgrapher/inpost/issues/5) request chaining: `set_environment_vars`, `extractorsJson` (JSONPath), `run_folder` / `run_collection`, per-run `vars` — declarative (not full script sandbox; Scripts still deferred)
 - [ ] Docs polish: image upload/paste, per-folder descriptions, "View complete documentation" collection page listing all requests (Postman-style)
 
@@ -72,6 +74,14 @@
 ---
 
 ## Trace log (newest first)
+
+### 2026-11-07 — Auth inherit, multipart file bytes, cURL import/copy
+**User asked:** Next features: auth inherit, multipart file bytes, cURL import/copy, save response as example, response asserts (doing in order).
+**Did:**
+- **Auth inherit:** `authType="inherit"` (new-request default) walks folders → collection (`db::effective_auth`, depth cap 64). Folder/collection auth columns + tree ⋯ **Authorization…** modal (`AuthFields.tsx` shared). Send / history / bridge `execute_and_record` use resolved auth. MCP `set_parent_auth` + `PUT /v1/parent-auth`.
+- **Multipart bytes:** file rows = absolute path from native picker (`tauri-plugin-dialog`), read at send (`httputil::encode_multipart` / `resolve_body` / `form_rows`). Smoke via MCP on httpbin: inherited `Bearer demo-A`, `files.doc` + `form.note` ✓.
+- **cURL:** `inpost-core/src/curl.rs` — `parse_curl` (shell quoting incl. `$'…'` / `\`-newline, `-X/-H/-d*/--json/-F/-u/-G/-I/-b/-A`, clustered `-sSL`) + `to_curl`; 3 tests incl. round-trip. `http_exec::prepare` now shared by `send` and `to_curl` (same env/auth/body; skips our default Accept/UA). Paste a `curl …` into the URL bar → replaces method/URL/headers/body/auth (`UrlField onPasteText`). Sidebar request ⋯ **Copy as cURL** (includes unsaved edits).
+**Needs next:** Save response as example; response tests/asserts.
 
 ### 2026-11-07 — Push + cut v0.1.2
 **User asked:** Push and start a new release.

@@ -77,12 +77,14 @@ const requestFields = {
     .optional()
     .describe(
       'Form fields for urlencoded/multipart: [{"key":"name","value":"Ada","type":"text","enabled":true}] (same formats and enabled:false rule as headersJson). ' +
-        'Multipart type "file" is NOT uploaded yet: the value is sent as plain text.',
+        'Multipart type "file": value = absolute filesystem path on this machine (supports {{var}}); bytes are read and uploaded at send.',
     ),
   authType: z
-    .enum(["none", "bearer", "basic", "apikey"])
+    .enum(["inherit", "none", "bearer", "basic", "apikey"])
     .optional()
-    .describe("Defaults to none."),
+    .describe(
+      "Defaults to none. inherit = use the nearest folder/collection auth (set with set_parent_auth).",
+    ),
   authJson: z
     .string()
     .optional()
@@ -108,7 +110,7 @@ const requestFields = {
       'Post-response extractors (same row shape as headersJson / queryJson). ' +
         'Canonical: [{"key":"bookingId","value":"$.data.id","enabled":true},{"key":"slot","value":"$.data.slot","enabled":false}]. ' +
         "enabled:false rows stay in the Extract table (unchecked) but are not written to the env — same rule as Params/Headers. " +
-        "key = env var name; value = JSONPath ($.a.b, $.items[0].id, $[\"a\"]['b']). Missing paths are skipped. " +
+        "key = env var name; value = JSONPath ($.a.b, $.items[0].id, $[\"a\"]['b'], $.items[*].id → JSON array). Missing paths are skipped. " +
         "Applied by run_request / run_folder / run_collection and the UI Send.",
     ),
 };
@@ -241,6 +243,33 @@ export function registerTools(server: McpServer) {
     },
     async ({ folderId, name }) =>
       toolText(await bridge("PATCH", `/v1/folders/${folderId}`, { name })),
+  );
+
+  server.tool(
+    "set_parent_auth",
+    "Set auth on a collection or folder. Requests with authType \"inherit\" use the nearest folder up the tree with its own auth, else the collection. Folders default to inherit; collections to none.",
+    {
+      kind: z.enum(["collection", "folder"]),
+      id: z.string().min(1).describe("collectionId or folderId"),
+      authType: z
+        .enum(["inherit", "none", "bearer", "basic", "apikey"])
+        .describe("inherit is only meaningful on folders (a collection set to inherit = none)."),
+      authJson: z
+        .string()
+        .optional()
+        .describe(
+          'bearer: {"token":"…"} · basic: {"username":"…","password":"…"} · apikey: {"key":"X-Api-Key","value":"…","in":"header"|"query"}. Supports {{envVar}}.',
+        ),
+    },
+    async ({ kind, id, authType, authJson }) =>
+      toolText(
+        await bridge("PUT", "/v1/parent-auth", {
+          kind,
+          id,
+          authType,
+          authJson: authJson ?? "{}",
+        }),
+      ),
   );
 
   server.tool(

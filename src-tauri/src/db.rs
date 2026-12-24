@@ -464,8 +464,44 @@ fn migrate(conn: &Connection) -> Result<(), String> {
         )
         .map_err(|e| e.to_string())?;
     }
+    // Parent auth: folders inherit by default, collections are the root (none).
+    if !has_column(conn, "folders", "auth_type")? {
+        conn.execute_batch(
+            "ALTER TABLE folders ADD COLUMN auth_type TEXT NOT NULL DEFAULT 'inherit';
+             ALTER TABLE folders ADD COLUMN auth_json TEXT NOT NULL DEFAULT '{}';",
+        )
+        .map_err(|e| e.to_string())?;
+    }
+    if !has_column(conn, "collections", "auth_type")? {
+        conn.execute_batch(
+            "ALTER TABLE collections ADD COLUMN auth_type TEXT NOT NULL DEFAULT 'none';
+             ALTER TABLE collections ADD COLUMN auth_json TEXT NOT NULL DEFAULT '{}';",
+        )
+        .map_err(|e| e.to_string())?;
+    }
 
     Ok(())
+}
+
+fn parent_auth_table(kind: &str) -> Result<&'static str, String> {
+    match kind {
+        "collection" => Ok("collections"),
+        "folder" => Ok("folders"),
+        _ => Err(format!("kind must be collection or folder (got {kind:?})")),
+    }
+}
+
+/// Auth that actually goes on the wire, plus where it came from.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct EffectiveAuth {
+    pub auth_type: String,
+    pub auth_json: String,
+    /// Name of the folder/collection the auth came from (empty when the request owns it).
+    pub source: String,
+    /// `folder` | `collection` | `` (request's own auth).
+    pub source_kind: String,
+    pub source_id: String,
 }
 
 fn collect_run_order(
@@ -874,6 +910,107 @@ impl Db {
             return Err("collection not found".into());
         }
         Ok(())
+    }
+
+    /// `kind` = `collection` | `folder` → `(auth_type, auth_json)`.
+    pub fn parent_auth(&self, kind: &str, id: &str) -> Result<(String, String), String> {
+        let table = parent_auth_table(kind)?;
+        let conn = self.0.lock().map_err(|e| e.to_string())?;
+        conn.query_row(
+            &format!("SELECT auth_type, auth_json FROM {table} WHERE id = ?1"),
+            params![id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .map_err(|_| format!("{kind} not found"))
+    }
+
+    pub fn set_parent_auth(
+        &self,
+        kind: &str,
+        id: &str,
+        auth_type: &str,
+        auth_json: &str,
+    ) -> Result<(), String> {
+        let table = parent_auth_table(kind)?;
+        if !matches!(auth_type, "inherit" | "none" | "bearer" | "basic" | "apikey") {
+            return Err(format!("unknown authType {auth_type:?}"));
+        }
+        serde_json::from_str::<serde_json::Value>(auth_json)
+            .map_err(|e| format!("authJson is not JSON: {e}"))?;
+        let conn = self.0.lock().map_err(|e| e.to_string())?;
+        let n = conn
+            .execute(
+                &format!("UPDATE {table} SET auth_type = ?1, auth_json = ?2 WHERE id = ?3"),
+                params![auth_type, auth_json, id],
+            )
+            .map_err(|e| e.to_string())?;
+        if n == 0 {
+            return Err(format!("{kind} not found"));
+        }
+        Ok(())
+    }
+
+    /// Resolve `inherit`: nearest folder up the chain with its own auth, else the collection.
+    /// A collection set to `inherit` (or missing) means no auth.
+    pub fn effective_auth(
+        &self,
+        auth_type: &str,
+        auth_json: &str,
+        collection_id: &str,
+        folder_id: Option<&str>,
+    ) -> Result<EffectiveAuth, String> {
+        if auth_type != "inherit" {
+            return Ok(EffectiveAuth {
+                auth_type: auth_type.into(),
+                auth_json: auth_json.into(),
+                source: String::new(),
+                source_kind: String::new(),
+                source_id: String::new(),
+            });
+        }
+        let conn = self.0.lock().map_err(|e| e.to_string())?;
+        let mut fid = folder_id.map(str::to_string);
+        // Depth cap guards against a corrupted parent cycle.
+        for _ in 0..64 {
+            let Some(id) = fid else { break };
+            let row: Option<(Option<String>, String, String, String)> = conn
+                .query_row(
+                    "SELECT parent_id, name, auth_type, auth_json FROM folders WHERE id = ?1",
+                    params![id],
+                    |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+                )
+                .ok();
+            let Some((parent, name, t, j)) = row else { break };
+            if t != "inherit" {
+                return Ok(EffectiveAuth {
+                    auth_type: t,
+                    auth_json: j,
+                    source: name,
+                    source_kind: "folder".into(),
+                    source_id: id,
+                });
+            }
+            fid = parent;
+        }
+        let (name, t, j): (String, String, String) = conn
+            .query_row(
+                "SELECT name, auth_type, auth_json FROM collections WHERE id = ?1",
+                params![collection_id],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .unwrap_or_default();
+        let (auth_type, auth_json) = if t.is_empty() || t == "inherit" {
+            ("none".into(), "{}".into())
+        } else {
+            (t, j)
+        };
+        Ok(EffectiveAuth {
+            auth_type,
+            auth_json,
+            source: name,
+            source_kind: "collection".into(),
+            source_id: collection_id.into(),
+        })
     }
 
     pub fn get_folder(&self, id: &str) -> Result<Folder, String> {
@@ -1672,6 +1809,34 @@ mod tests {
             db.delete_workspace(&ws1).unwrap_err(),
             "cannot delete the last workspace"
         );
+    }
+
+    #[test]
+    fn inherit_auth_walks_folders_then_collection() {
+        let db = mem_db();
+        let ws = db.list_workspaces().unwrap()[0].id.clone();
+        let col = db.create_collection("API".into(), ws).unwrap();
+        let outer = db.create_folder(col.id.clone(), None, "Outer".into()).unwrap();
+        let inner = db
+            .create_folder(col.id.clone(), Some(outer.id.clone()), "Inner".into())
+            .unwrap();
+        let eff = |fid: Option<&str>| db.effective_auth("inherit", "{}", &col.id, fid).unwrap();
+
+        assert_eq!(eff(Some(&inner.id)).auth_type, "none");
+
+        db.set_parent_auth("collection", &col.id, "bearer", r#"{"token":"c"}"#).unwrap();
+        let e = eff(Some(&inner.id));
+        assert_eq!((e.auth_type.as_str(), e.source.as_str()), ("bearer", "API"));
+
+        db.set_parent_auth("folder", &outer.id, "apikey", r#"{"key":"k"}"#).unwrap();
+        let e = eff(Some(&inner.id));
+        assert_eq!((e.auth_type.as_str(), e.source.as_str()), ("apikey", "Outer"));
+        assert_eq!(eff(None).auth_type, "bearer");
+
+        let own = db.effective_auth("basic", "{}", &col.id, Some(&inner.id)).unwrap();
+        assert_eq!((own.auth_type.as_str(), own.source.as_str()), ("basic", ""));
+        assert!(db.set_parent_auth("folder", &outer.id, "nope", "{}").is_err());
+        assert!(db.set_parent_auth("request", &outer.id, "none", "{}").is_err());
     }
 
     #[test]

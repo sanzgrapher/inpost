@@ -118,24 +118,78 @@ pub fn parse_kv_pairs(json: &str) -> Vec<(String, String)> {
         .collect()
 }
 
-/// Returns `(body, content_type)` including boundary.
-pub fn encode_multipart(pairs: &[(String, String)]) -> (String, String) {
-    let boundary = format!("----InpostFormBoundary{}", simple_boundary());
-    let mut body = String::new();
-    for (k, v) in pairs.iter().filter(|(k, _)| !k.is_empty()) {
-        body.push_str("--");
-        body.push_str(&boundary);
-        body.push_str("\r\nContent-Disposition: form-data; name=\"");
-        body.push_str(&escape_multipart_name(k));
-        body.push_str("\"\r\n\r\n");
-        body.push_str(v);
-        body.push_str("\r\n");
+/// Enabled form-body rows split into `(text parts, file parts)`; file value = filesystem path.
+pub fn form_rows(json: &str) -> (Vec<(String, String)>, Vec<(String, String)>) {
+    let (files, texts): (Vec<KvRow>, Vec<KvRow>) = kv_rows(json)
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|r| r.enabled)
+        .partition(|r| r.kind.as_deref() == Some("file"));
+    let pairs = |rows: Vec<KvRow>| rows.into_iter().map(|r| (r.key, r.value)).collect();
+    (pairs(texts), pairs(files))
+}
+
+/// ponytail: extension table, not content sniffing — unknown types go as octet-stream.
+fn guess_mime(path: &str) -> &'static str {
+    let ext = path.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
+    match ext.as_str() {
+        "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "gif" => "image/gif",
+        "webp" => "image/webp",
+        "svg" => "image/svg+xml",
+        "pdf" => "application/pdf",
+        "json" => "application/json",
+        "txt" => "text/plain",
+        "csv" => "text/csv",
+        "html" | "htm" => "text/html",
+        "xml" => "application/xml",
+        "zip" => "application/zip",
+        _ => "application/octet-stream",
     }
-    body.push_str("--");
-    body.push_str(&boundary);
-    body.push_str("--\r\n");
-    let ct = format!("multipart/form-data; boundary={boundary}");
-    (body, ct)
+}
+
+/// Returns `(body, content_type)` including boundary. Text parts first, then files
+/// (`files` = `(field, path)`; bytes read from disk now).
+pub fn encode_multipart(
+    pairs: &[(String, String)],
+    files: &[(String, String)],
+) -> Result<(Vec<u8>, String), String> {
+    let boundary = format!("----InpostFormBoundary{}", simple_boundary());
+    let mut body = Vec::new();
+    for (k, v) in pairs.iter().filter(|(k, _)| !k.is_empty()) {
+        body.extend_from_slice(
+            format!(
+                "--{boundary}\r\nContent-Disposition: form-data; name=\"{}\"\r\n\r\n{v}\r\n",
+                escape_multipart_name(k)
+            )
+            .as_bytes(),
+        );
+    }
+    for (k, path) in files.iter().filter(|(k, _)| !k.is_empty()) {
+        if path.trim().is_empty() {
+            return Err(format!("multipart file \"{k}\": no file chosen"));
+        }
+        let bytes = std::fs::read(path)
+            .map_err(|e| format!("multipart file \"{k}\": can't read {path}: {e}"))?;
+        let filename = std::path::Path::new(path)
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_else(|| "file".into());
+        body.extend_from_slice(
+            format!(
+                "--{boundary}\r\nContent-Disposition: form-data; name=\"{}\"; filename=\"{}\"\r\nContent-Type: {}\r\n\r\n",
+                escape_multipart_name(k),
+                escape_multipart_name(&filename),
+                guess_mime(path)
+            )
+            .as_bytes(),
+        );
+        body.extend_from_slice(&bytes);
+        body.extend_from_slice(b"\r\n");
+    }
+    body.extend_from_slice(format!("--{boundary}--\r\n").as_bytes());
+    Ok((body, format!("multipart/form-data; boundary={boundary}")))
 }
 
 fn escape_multipart_name(s: &str) -> String {
@@ -152,36 +206,26 @@ fn simple_boundary() -> String {
 }
 
 /// Resolve body for the wire. Returns `(body_bytes_or_none, optional Content-Type override)`.
+/// `files` = multipart `(field, path)` parts; ignored for other body types.
 pub fn resolve_body(
     body_type: &str,
     body: &str,
     pairs: &[(String, String)],
-) -> (Option<String>, Option<String>) {
-    match body_type {
+    files: &[(String, String)],
+) -> Result<(Option<Vec<u8>>, Option<String>), String> {
+    Ok(match body_type {
         "none" | "" => (None, None),
         "urlencoded" => (
-            Some(encode_urlencoded(pairs)),
+            Some(encode_urlencoded(pairs).into_bytes()),
             Some("application/x-www-form-urlencoded".into()),
         ),
         "multipart" => {
-            let (b, ct) = encode_multipart(pairs);
+            let (b, ct) = encode_multipart(pairs, files)?;
             (Some(b), Some(ct))
         }
-        "text" | "json" => {
-            if body.is_empty() {
-                (None, None)
-            } else {
-                (Some(body.to_string()), None)
-            }
-        }
-        _ => {
-            if body.is_empty() {
-                (None, None)
-            } else {
-                (Some(body.to_string()), None)
-            }
-        }
-    }
+        _ if body.is_empty() => (None, None),
+        _ => (Some(body.as_bytes().to_vec()), None),
+    })
 }
 
 /// Apply auth into headers / URL. Mutates `headers` and returns possibly rewritten URL.
@@ -262,7 +306,7 @@ fn append_query(url: &str, key: &str, value: &str) -> String {
 
 /// Like `form_encode`, but leave `{{var}}` spans literal so later envsubst can resolve them
 /// (mirrors UI `encodeQueryPart`).
-fn query_encode_preserve_vars(s: &str) -> String {
+pub fn query_encode_preserve_vars(s: &str) -> String {
     let bytes = s.as_bytes();
     let mut out = String::with_capacity(s.len());
     let mut i = 0;
@@ -439,11 +483,37 @@ mod tests {
 
     #[test]
     fn multipart_contains_parts() {
-        let (body, ct) = encode_multipart(&[("name".into(), "Ada".into())]);
+        let (body, ct) = encode_multipart(&[("name".into(), "Ada".into())], &[]).unwrap();
+        let body = String::from_utf8(body).unwrap();
         assert!(ct.starts_with("multipart/form-data; boundary="));
         assert!(body.contains("name=\"name\""));
         assert!(body.contains("Ada"));
-        assert!(body.ends_with("--\r\n") || body.contains("--\r\n"));
+        assert!(body.ends_with("--\r\n"));
+    }
+
+    #[test]
+    fn multipart_file_bytes_on_the_wire() {
+        let dir = std::env::temp_dir().join(format!("inpost-mp-{}", simple_boundary()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("pic.png");
+        std::fs::write(&path, [0x89, b'P', b'N', b'G', 0, 1]).unwrap();
+        let p = path.to_string_lossy().to_string();
+
+        let (texts, files) = form_rows(&format!(
+            r#"[{{"key":"name","value":"Ada"}},{{"key":"avatar","value":{p:?},"type":"file"}},{{"key":"off","value":"x","enabled":false}}]"#
+        ));
+        assert_eq!(texts, vec![("name".to_string(), "Ada".to_string())]);
+        assert_eq!(files, vec![("avatar".to_string(), p.clone())]);
+
+        let (body, _) = encode_multipart(&texts, &files).unwrap();
+        let needle = b"filename=\"pic.png\"\r\nContent-Type: image/png\r\n\r\n\x89PNG\x00\x01\r\n";
+        assert!(body.windows(needle.len()).any(|w| w == needle));
+
+        assert!(encode_multipart(&[], &[("f".into(), "/nope/missing.bin".into())])
+            .unwrap_err()
+            .contains("can't read"));
+        assert!(encode_multipart(&[], &[("f".into(), "".into())]).is_err());
+        std::fs::remove_dir_all(dir).ok();
     }
 
     #[test]
@@ -565,7 +635,7 @@ mod tests {
 
     #[test]
     fn resolve_none() {
-        let (b, ct) = resolve_body("none", "{}", &[]);
+        let (b, ct) = resolve_body("none", "{}", &[], &[]).unwrap();
         assert!(b.is_none());
         assert!(ct.is_none());
     }

@@ -352,6 +352,25 @@ fn handle(
                 Err(e) => json_err(400, e),
             }
         }
+        (&Method::Put, "/v1/parent-auth") => {
+            #[derive(Deserialize)]
+            #[serde(rename_all = "camelCase")]
+            struct Body {
+                kind: String,
+                id: String,
+                auth_type: String,
+                auth_json: String,
+            }
+            match read_body(&mut request).and_then(|b| {
+                serde_json::from_slice::<Body>(&b).map_err(|e| e.to_string())
+            }) {
+                Ok(b) => match db.set_parent_auth(&b.kind, &b.id, &b.auth_type, &b.auth_json) {
+                    Ok(()) => json_ok(json!({ "ok": true })),
+                    Err(e) => json_err(400, e),
+                },
+                Err(e) => json_err(400, e),
+            }
+        }
         (&Method::Post, "/v1/reorder") => {
             #[derive(Deserialize)]
             #[serde(rename_all = "camelCase")]
@@ -859,10 +878,16 @@ fn execute_and_record(
     global: &HashMap<String, String>,
 ) -> Result<(Result<http_exec::SendRequestResult, String>, HashMap<String, String>), String> {
     let headers = inpost_core::httputil::parse_kv_pairs(&req.headers_json);
-    let body_pairs = inpost_core::httputil::parse_kv_pairs(&req.body_pairs_json);
+    let (body_pairs, body_files) = inpost_core::httputil::form_rows(&req.body_pairs_json);
     let path_vars = inpost_core::httputil::parse_kv_pairs(&req.path_vars_json);
     let query_pairs = inpost_core::httputil::parse_kv_pairs(&req.query_json);
     let url = inpost_core::httputil::apply_query_pairs(&req.url, &query_pairs);
+    let auth = db.effective_auth(
+        &req.auth_type,
+        &req.auth_json,
+        &req.collection_id,
+        req.folder_id.as_deref(),
+    )?;
     let result = http_exec::send(SendRequestInput {
         method: req.method.clone(),
         url,
@@ -874,8 +899,9 @@ fn execute_and_record(
         },
         body_type: req.body_type.clone(),
         body_pairs,
-        auth_type: req.auth_type.clone(),
-        auth_json: req.auth_json.clone(),
+        body_files,
+        auth_type: auth.auth_type,
+        auth_json: auth.auth_json,
         path_vars,
         active_vars: active.clone(),
         global_vars: global.clone(),

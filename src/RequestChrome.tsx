@@ -37,6 +37,7 @@ export function RequestChrome({
   globalPairs = [],
   onSaveVar,
   onOpenEnv,
+  onUrlPaste,
   actions,
 }: {
   crumbPath?: string[];
@@ -59,6 +60,7 @@ export function RequestChrome({
   globalPairs?: Pair[];
   onSaveVar: (name: string, value: string) => void | Promise<void>;
   onOpenEnv?: (envId: string) => void;
+  onUrlPaste?: (text: string) => boolean;
   actions?: ReactNode;
 }) {
   const showCrumb = crumbPath.length > 0 || Boolean(titleSlot || title);
@@ -121,6 +123,7 @@ export function RequestChrome({
           globalPairs={globalPairs}
           onSaveVar={onSaveVar}
           onOpenEnv={onOpenEnv}
+          onPasteText={onUrlPaste}
         />
         {actions}
       </div>

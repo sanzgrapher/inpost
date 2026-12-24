@@ -1,7 +1,7 @@
 /** Request meta helpers — body type ↔ Content-Type, path placeholders, common headers. */
 
 export type BodyType = "none" | "json" | "text" | "urlencoded" | "multipart";
-export type AuthType = "none" | "bearer" | "basic" | "apikey";
+export type AuthType = "inherit" | "none" | "bearer" | "basic" | "apikey";
 
 export const BODY_TYPE_OPTIONS: { id: BodyType; label: string }[] = [
   { id: "none", label: "none" },
@@ -12,6 +12,7 @@ export const BODY_TYPE_OPTIONS: { id: BodyType; label: string }[] = [
 ];
 
 export const AUTH_TYPE_OPTIONS: { id: AuthType; label: string }[] = [
+  { id: "inherit", label: "Inherit from parent" },
   { id: "none", label: "No auth" },
   { id: "bearer", label: "Bearer token" },
   { id: "basic", label: "Basic auth" },

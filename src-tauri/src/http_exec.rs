@@ -20,6 +20,9 @@ pub struct SendRequestInput {
     pub body_type: String,
     #[serde(default)]
     pub body_pairs: Vec<(String, String)>,
+    /// Multipart file parts: `(field, filesystem path)`; read at send time.
+    #[serde(default)]
+    pub body_files: Vec<(String, String)>,
     #[serde(default = "default_auth_none")]
     pub auth_type: String,
     #[serde(default = "default_auth_json")]
@@ -57,7 +60,18 @@ pub struct SendRequestResult {
     pub sent_headers: Vec<(String, String)>,
 }
 
-pub fn send(input: SendRequestInput) -> Result<SendRequestResult, String> {
+/// The request exactly as it goes on the wire (env, auth, body and default headers applied).
+struct Prepared {
+    method: String,
+    url: String,
+    headers: Vec<(String, String)>,
+    body: Option<Vec<u8>>,
+    pairs: Vec<(String, String)>,
+    files: Vec<(String, String)>,
+}
+
+/// `read_files = false` skips encoding multipart (cURL export emits `-F` instead of reading disk).
+fn prepare(input: &SendRequestInput, read_files: bool) -> Result<Prepared, String> {
     let method = input.method.to_uppercase();
 
     let mut headers = input.headers.clone();
@@ -92,13 +106,25 @@ pub fn send(input: SendRequestInput) -> Result<SendRequestResult, String> {
             )
         })
         .collect();
+    let files: Vec<(String, String)> = input
+        .body_files
+        .iter()
+        .map(|(k, p)| {
+            (
+                envsubst::substitute(k, &input.active_vars, &input.global_vars),
+                envsubst::substitute(p, &input.active_vars, &input.global_vars),
+            )
+        })
+        .collect();
     let raw_body = input.body.as_deref().unwrap_or("");
     let body_sub = envsubst::substitute(raw_body, &input.active_vars, &input.global_vars);
     // HEAD can't carry a body; GET can (Postman/Insomnia send it too).
-    let (wire_body, ct_override) = if method == "HEAD" {
+    let (wire_body, ct_override) = if method == "HEAD"
+        || (!read_files && input.body_type == "multipart")
+    {
         (None, None)
     } else {
-        httputil::resolve_body(&input.body_type, &body_sub, &pairs)
+        httputil::resolve_body(&input.body_type, &body_sub, &pairs, &files)?
     };
     let has = |h: &[(String, String)], name: &str| h.iter().any(|(k, _)| k.eq_ignore_ascii_case(name));
     let default_ct = match input.body_type.as_str() {
@@ -124,6 +150,34 @@ pub fn send(input: SendRequestInput) -> Result<SendRequestResult, String> {
     headers.retain(|(k, _)| !k.trim().is_empty());
 
     let url = envsubst::substitute(&url_with_auth, &input.active_vars, &input.global_vars);
+    Ok(Prepared { method, url, headers, body: wire_body, pairs, files })
+}
+
+pub fn to_curl(input: SendRequestInput) -> Result<String, String> {
+    let p = prepare(&input, false)?;
+    let ua = format!("Inpost/{}", env!("CARGO_PKG_VERSION"));
+    // Drop our own defaults so the command stays what the user wrote.
+    let headers: Vec<_> = p
+        .headers
+        .into_iter()
+        .filter(|(k, v)| {
+            !(k.eq_ignore_ascii_case("accept") && v == "*/*"
+                || k.eq_ignore_ascii_case("user-agent") && *v == ua)
+        })
+        .collect();
+    let multipart = input.body_type == "multipart" && p.method != "HEAD";
+    let body = p.body.as_deref().map(String::from_utf8_lossy);
+    Ok(inpost_core::curl::to_curl(
+        &p.method,
+        &p.url,
+        &headers,
+        body.as_deref(),
+        multipart.then_some((p.pairs.as_slice(), p.files.as_slice())),
+    ))
+}
+
+pub fn send(input: SendRequestInput) -> Result<SendRequestResult, String> {
+    let Prepared { method, url, headers, body: wire_body, .. } = prepare(&input, true)?;
 
     let client = reqwest::blocking::Client::builder()
         .timeout(std::time::Duration::from_secs(60))
@@ -229,6 +283,7 @@ mod tests {
             body: None,
             body_type: "none".into(),
             body_pairs: vec![],
+            body_files: vec![],
             auth_type: "none".into(),
             auth_json: "{}".into(),
             path_vars: vec![],
