@@ -12,7 +12,7 @@
 | **Phase** | Phase 0 ✅ · Phase 1 MCP ✅ · Phase 2 ✅ · Local workspaces ✅ · Settings tab ✅ · Release pipeline ✅ |
 | **Next up** | Phase 3 sync-engine spike (PowerSync vs ElectricSQL) |
 | **Auto-update** | **A (notify-only)** ✅ — GitHub latest release check + toast / Settings Download. Full in-app install (B) still backlog |
-| **Release** | Cutting **v0.1.2** (chaining, response filter + find, URL↔Params, AppImage #4 fix) |
+| **Release** | **v0.1.3** (auth inherit, multipart files, cURL, system certificates, file picker) |
 | **OpenAPI MCP** | `import_openapi` / `export_openapi`: `summary` = request name; `tags` = folders (3.2 `parent` when nested) |
 | **PokéAPI ws** | Docs + env-wired requests filled via MCP (Prod active) |
 | **App** | Tauri 2 + React + SQLite · `com.inpost.desktop` · MIT |
@@ -74,6 +74,11 @@
 ---
 
 ## Trace log (newest first)
+
+### 2026-12-24 — Merge and cut v0.1.3
+**User asked:** Click tests passed; merge to `main` and release v0.1.3.
+**Did:** Bumped `0.1.2`→`0.1.3`, merged `feat/auth-inherit-multipart-curl` into `main` (fast-forward), tag after the `check` workflow passes.
+**Needs next:** Confirm the release matrix; close #1. Try the AppImage on Omarchy for #4 (host `libwayland-client`). `mcp` zod 4. Then save response as example, response asserts.
 
 ### 2026-12-24 — Fixes from click-testing: clipped dropdown, lost file rows, system file picker
 **User asked:** Auth type menu cut off in the modal; file row disappears on save; file picker isn't the desktop's own; would a file preview be useful?
