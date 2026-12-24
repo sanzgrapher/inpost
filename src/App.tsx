@@ -175,6 +175,8 @@ type HttpRequest = {
   queryJson?: string;
   /** Post-response extractors: key = env var, value = JSONPath ($.data.id). */
   extractorsJson?: string;
+  /** Response tests: key = what to check, value = expectation. */
+  testsJson?: string;
   sortOrder?: number;
 };
 type SavedSnap = {
@@ -191,6 +193,7 @@ type SavedSnap = {
   pathVarsJson: string;
   queryJson: string;
   extractorsJson: string;
+  testsJson: string;
 };
 type TreeKind = "folder" | "request";
 type TreeSibling = { kind: TreeKind; id: string; name: string; sortOrder: number };
@@ -225,6 +228,8 @@ type SendResult = {
   resolvedUrl: string;
   /** Request headers as sent (auth, body Content-Type, Accept default included). */
   sentHeaders?: [string, string][];
+  /** Undefined when viewing a stored run: tests only run on send. */
+  tests?: { name: string; passed: boolean; message: string }[];
   /** Stored run (or example) this response came from. */
   historyId?: string;
 };
@@ -247,8 +252,8 @@ type HistoryEntry = {
   exampleName?: string | null;
   createdAt: number;
 };
-type ReqTab = "overview" | "params" | "headers" | "body" | "auth" | "extract";
-type ResTab = "body" | "headers" | "history" | "examples";
+type ReqTab = "overview" | "params" | "headers" | "body" | "auth" | "extract" | "tests";
+type ResTab = "body" | "headers" | "tests" | "history" | "examples";
 type SettingsAppSection = "general" | "shortcuts" | "mcp";
 type SettingsSection = SettingsAppSection | `ws:${string}`;
 
@@ -549,6 +554,9 @@ function pairsReadable(json: string | null | undefined): boolean {
 }
 
 /** Storage form `[{key,value,enabled}]` — disabled rows are kept; only send filters them. */
+/** Suggestions for the Tests table; the syntax lives in inpost-core `check.rs`. */
+const TEST_KEYS = ["status", "time", "body", "header Content-Type", "$."];
+
 function pairsToJson(pairs: Pair[], withType = false): string {
   return JSON.stringify(
     pairs
@@ -605,6 +613,7 @@ function normalizeRequest(r: HttpRequest): HttpRequest {
     pathVarsJson: r.pathVarsJson ?? "[]",
     queryJson: r.queryJson ?? "[]",
     extractorsJson: r.extractorsJson ?? "[]",
+    testsJson: r.testsJson ?? "[]",
   };
 }
 
@@ -655,6 +664,7 @@ function snapFromRequest(r: HttpRequest): {
       pathVarsJson: pairsToJson(pathPairs),
       queryJson: pairsToJson(query),
       extractorsJson: pairsToJson(parsePairs(n.extractorsJson ?? "[]")),
+      testsJson: pairsToJson(parsePairs(n.testsJson ?? "[]")),
     },
     draft,
     headers,
@@ -683,7 +693,8 @@ function snapDirty(
     cur.authJson !== saved.authJson ||
     cur.pathVarsJson !== saved.pathVarsJson ||
     cur.queryJson !== saved.queryJson ||
-    cur.extractorsJson !== saved.extractorsJson
+    cur.extractorsJson !== saved.extractorsJson ||
+    cur.testsJson !== saved.testsJson
   );
 }
 
@@ -2079,7 +2090,10 @@ function App() {
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [reqTab, setReqTab] = useState<ReqTab>("params");
-  const [resTab, setResTab] = useState<ResTab>("body");
+  const [resTabPicked, setResTab] = useState<ResTab>("body");
+  // The Tests tab only exists for a response that has test results.
+  const resTab: ResTab =
+    resTabPicked === "tests" && !result?.tests?.length ? "body" : resTabPicked;
   const [envDrafts, setEnvDrafts] = useState<Record<string, Pair[]>>({});
   /** Dedicated environment editor (not under request Env tab). */
   const [envViewId, setEnvViewId] = useState<string | null>(
@@ -2485,6 +2499,7 @@ function App() {
       pathVarsJson: pairsToJson(pp),
       queryJson: pairsToJson(q),
       extractorsJson: pairsToJson(parsePairs(d.extractorsJson ?? "[]")),
+      testsJson: pairsToJson(parsePairs(d.testsJson ?? "[]")),
     };
   }
 
@@ -2785,6 +2800,7 @@ function App() {
         pathVarsJson: pairsToJson(pp),
         queryJson: pairsToJson(q),
         extractorsJson: pairsToJson(parsePairs(d.extractorsJson ?? "[]")),
+      testsJson: pairsToJson(parsePairs(d.testsJson ?? "[]")),
       };
       const saved = await invoke<HttpRequest>("upsert_request", { request });
       const loaded = snapFromRequest(saved);
@@ -3575,6 +3591,7 @@ function App() {
       pathVarsJson: pairsToJson(pathPairs),
       queryJson: pairsToJson(query),
       extractorsJson: pairsToJson(parsePairs(d.extractorsJson ?? "[]")),
+      testsJson: pairsToJson(parsePairs(d.testsJson ?? "[]")),
     };
   }
 
@@ -3891,6 +3908,12 @@ function App() {
       const { input, auth } = await sendInputFor(saved);
       ({ activeVars, globalVars } = input);
       const res = await invoke<SendResult>("send_http_request", { input });
+      res.tests = await invoke<SendResult["tests"]>("run_response_tests", {
+        testsJson: saved.testsJson ?? "[]",
+        result: res,
+        activeVars,
+        globalVars,
+      });
       setResult(res);
       setResTab("body");
       try {
@@ -4005,6 +4028,7 @@ function App() {
       pathVarsJson: "[]",
       queryJson: "[]",
       extractorsJson: "[]",
+      testsJson: "[]",
       sortOrder: 0,
     };
     const saved = await invoke<HttpRequest>("upsert_request", { request: req });
@@ -4496,11 +4520,11 @@ function App() {
           : { collectionId: id, environmentId: null },
       );
       const ok = result.steps.filter((s) => s.ok).length;
-      const fail = result.steps.length - ok;
+      const failed = result.steps.filter((s) => !s.ok).map((s) => s.name);
       const extractedKeys = Object.keys(result.extracted);
       const bits = [
         `${ok}/${result.steps.length} ok`,
-        fail ? `${fail} failed` : null,
+        failed.length ? `failed: ${failed.join(", ")}` : null,
         result.stoppedEarly ? "stopped early" : null,
         extractedKeys.length
           ? `extracted ${extractedKeys.join(", ")}`
@@ -6548,6 +6572,7 @@ function App() {
                         ["body", "Body"],
                         ["auth", "Auth"],
                         ["extract", "Extract"],
+                        ["tests", "Tests"],
                       ] as [ReqTab, string][]
                     ).map(([id, label]) => (
                       <button
@@ -6570,6 +6595,10 @@ function App() {
                         ) : null}
                         {id === "extract" &&
                         parsePairs(draft.extractorsJson ?? "[]").some((p) => p.key.trim()) ? (
+                          <span className="dot" />
+                        ) : null}
+                        {id === "tests" &&
+                        parsePairs(draft.testsJson ?? "[]").some((p) => p.key.trim()) ? (
                           <span className="dot" />
                         ) : null}
                       </button>
@@ -6788,10 +6817,37 @@ function App() {
                             onChange={(pairs) =>
                               setDraft({
                                 ...draft,
-                                extractorsJson: pairsToJson(pairs),
+                                // Trimmed on save; doing it here eats spaces and value-first rows.
+                                extractorsJson: JSON.stringify(pairs),
                               })
                             }
                             keyLabel="Variable"
+                            tools
+                          />
+                        </div>
+                      </div>
+                    )}
+                    {reqTab === "tests" && (
+                      <div className="params-stack">
+                        <p className="muted" style={{ margin: "0 0 8px", fontSize: 12 }}>
+                          Checked after every Send. Check <code>status</code>,{" "}
+                          <code>time</code> (ms), <code>body</code>,{" "}
+                          <code>header Content-Type</code> or a JSON path like{" "}
+                          <code>$.data.id</code>. Expect a value such as{" "}
+                          <code>200</code>, or <code>!= x</code>, <code>&lt; 500</code>,{" "}
+                          <code>contains x</code>, <code>exists</code>,{" "}
+                          <code>missing</code>.
+                        </p>
+                        <div className="params-block">
+                          <div className="params-label">Check → Expected</div>
+                          <PairTable
+                            pairs={parsePairs(draft.testsJson ?? "[]")}
+                            onChange={(pairs) =>
+                              setDraft({ ...draft, testsJson: JSON.stringify(pairs) })
+                            }
+                            keyLabel="Check"
+                            keySuggestions={TEST_KEYS}
+                            envHover={envHover}
                             tools
                           />
                         </div>
@@ -6839,6 +6895,23 @@ function App() {
                         Headers
                         {result ? ` (${result.headers.length})` : ""}
                       </button>
+                      {result?.tests?.length ? (
+                        <button
+                          type="button"
+                          className={resTab === "tests" ? "active" : ""}
+                          onClick={() => setResTab("tests")}
+                        >
+                          Tests{" "}
+                          <span
+                            className={`test-count ${
+                              result.tests.every((t) => t.passed) ? "ok" : "bad"
+                            }`}
+                          >
+                            {result.tests.filter((t) => t.passed).length}/
+                            {result.tests.length}
+                          </span>
+                        </button>
+                      ) : null}
                       <button
                         type="button"
                         className={resTab === "history" ? "active" : ""}
@@ -7069,6 +7142,22 @@ function App() {
                         </div>
                       ))}
                     </div>
+                  )}
+
+                  {result?.tests && resTab === "tests" && (
+                    <ul className="test-results">
+                      {result.tests.map((t, i) => (
+                        <li key={i}>
+                          <span className={`test-count ${t.passed ? "ok" : "bad"}`}>
+                            {t.passed ? "PASS" : "FAIL"}
+                          </span>
+                          <span>
+                            {t.name}
+                            {t.message && <span className="muted"> — {t.message}</span>}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
                   )}
 
                   {resTab === "examples" && (

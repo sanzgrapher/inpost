@@ -60,6 +60,23 @@ pub struct SendRequestResult {
     pub sent_headers: Vec<(String, String)>,
 }
 
+impl SendRequestResult {
+    pub fn run_tests(
+        &self,
+        tests_json: &str,
+        active: &HashMap<String, String>,
+        global: &HashMap<String, String>,
+    ) -> Vec<inpost_core::check::TestResult> {
+        let res = inpost_core::check::Response {
+            status: self.status,
+            elapsed_ms: self.elapsed_ms,
+            headers: &self.headers,
+            body: &self.body,
+        };
+        inpost_core::check::run_tests(tests_json, &res, active, global)
+    }
+}
+
 /// The request exactly as it goes on the wire (env, auth, body and default headers applied).
 struct Prepared {
     method: String,

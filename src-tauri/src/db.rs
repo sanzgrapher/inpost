@@ -71,6 +71,9 @@ pub struct HttpRequest {
     /// After a successful JSON response, enabled rows write `key` into the active env from JSONPath `value`.
     #[serde(default = "default_empty_array")]
     pub extractors_json: String,
+    /// Response tests: `[{"key":"status","value":"200","enabled":true}]` (see `inpost_core::check`).
+    #[serde(default = "default_empty_array")]
+    pub tests_json: String,
     #[serde(default)]
     pub sort_order: i64,
 }
@@ -487,6 +490,12 @@ fn migrate(conn: &Connection) -> Result<(), String> {
     if !has_column(conn, "requests", "extractors_json")? {
         conn.execute_batch(
             "ALTER TABLE requests ADD COLUMN extractors_json TEXT NOT NULL DEFAULT '[]';",
+        )
+        .map_err(|e| e.to_string())?;
+    }
+    if !has_column(conn, "requests", "tests_json")? {
+        conn.execute_batch(
+            "ALTER TABLE requests ADD COLUMN tests_json TEXT NOT NULL DEFAULT '[]';",
         )
         .map_err(|e| e.to_string())?;
     }
@@ -1208,7 +1217,7 @@ impl Db {
             .prepare(
                 "SELECT id, collection_id, folder_id, name, method, url, headers_json, body, sort_order,
                         body_type, body_pairs_json, auth_type, auth_json, path_vars_json, query_json, description,
-                        extractors_json
+                        extractors_json, tests_json
                  FROM requests WHERE collection_id = ?1
                  ORDER BY sort_order, name",
             )
@@ -1241,6 +1250,7 @@ impl Db {
             extractors_json: r
                 .get::<_, Option<String>>(16)?
                 .unwrap_or_else(|| "[]".into()),
+            tests_json: r.get(17)?,
         })
     }
 
@@ -1256,6 +1266,8 @@ impl Db {
             normalize_pairs(&req.query_json).map_err(|e| format!("queryJson: {e}"))?;
         req.extractors_json =
             normalize_pairs(&req.extractors_json).map_err(|e| format!("extractorsJson: {e}"))?;
+        req.tests_json =
+            normalize_pairs(&req.tests_json).map_err(|e| format!("testsJson: {e}"))?;
         let conn = self.0.lock().map_err(|e| e.to_string())?;
         let existing: Option<(Option<String>, i64)> = conn
             .query_row(
@@ -1299,8 +1311,8 @@ impl Db {
         conn.execute(
             "INSERT INTO requests (id, collection_id, folder_id, name, method, url, headers_json, body, sort_order,
                                   body_type, body_pairs_json, auth_type, auth_json, path_vars_json, query_json, description,
-                                  extractors_json)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)
+                                  extractors_json, tests_json)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)
              ON CONFLICT(id) DO UPDATE SET
                collection_id=excluded.collection_id,
                name=excluded.name,
@@ -1315,7 +1327,8 @@ impl Db {
                path_vars_json=excluded.path_vars_json,
                query_json=excluded.query_json,
                description=excluded.description,
-               extractors_json=excluded.extractors_json",
+               extractors_json=excluded.extractors_json,
+               tests_json=excluded.tests_json",
             params![
                 req.id,
                 req.collection_id,
@@ -1334,6 +1347,7 @@ impl Db {
                 req.query_json,
                 req.description,
                 req.extractors_json,
+                req.tests_json,
             ],
         )
         .map_err(|e| e.to_string())?;
@@ -1355,7 +1369,7 @@ impl Db {
         conn.query_row(
             "SELECT id, collection_id, folder_id, name, method, url, headers_json, body, sort_order,
                     body_type, body_pairs_json, auth_type, auth_json, path_vars_json, query_json, description,
-                    extractors_json
+                    extractors_json, tests_json
              FROM requests WHERE id = ?1",
             params![id],
             Self::map_request,
@@ -1871,6 +1885,7 @@ mod tests {
             path_vars_json: "{}".into(),
             query_json: "[]".into(),
             extractors_json: "[]".into(),
+            tests_json: r#"[{"key":"status","value":"200"}]"#.into(),
             sort_order: 0,
         })
         .unwrap();
@@ -2126,11 +2141,13 @@ mod tests {
             path_vars_json: "[]".into(),
             query_json: q.into(),
             extractors_json: "[]".into(),
+            tests_json: r#"[{"key":"status","value":"200"}]"#.into(),
             sort_order: 0,
         })
         .unwrap();
         let got = db.get_request(&id).unwrap();
         assert!(got.query_json.contains(r#""dbg""#));
+        assert!(got.tests_json.contains(r#""status""#));
         assert!(got.query_json.contains(r#""enabled":false"#));
         assert_eq!(got.url, "https://example.com?a=1");
     }
@@ -2177,6 +2194,7 @@ mod tests {
                 path_vars_json: "[]".into(),
                 query_json: "[]".into(),
                 extractors_json: extractors.into(),
+                tests_json: "[]".into(),
                 sort_order: 0,
             })
             .unwrap()

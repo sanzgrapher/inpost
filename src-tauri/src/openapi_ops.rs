@@ -54,6 +54,7 @@ pub fn import_into_db(
             path_vars_json: "[]".into(),
             query_json: "[]".into(),
             extractors_json: "[]".into(),
+            tests_json: "[]".into(),
             sort_order: 0,
         })?;
     }

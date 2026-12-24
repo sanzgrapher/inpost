@@ -1,6 +1,7 @@
 //! Localhost HTTP bridge for MCP stdio proxy.
 //! Desktop app must be running; agents talk stdio → session.json → this bridge.
 
+use inpost_core::check::TestResult;
 use std::collections::{HashMap, VecDeque};
 use std::io::Cursor;
 use std::sync::{Arc, Mutex};
@@ -717,6 +718,7 @@ pub struct RunStepResult {
     pub body: Option<String>,
     pub error: Option<String>,
     pub extracted: HashMap<String, String>,
+    pub tests: Vec<TestResult>,
 }
 
 #[derive(Clone, Serialize)]
@@ -802,7 +804,7 @@ fn run_request(
             active.insert(k.clone(), v.clone());
         }
     }
-    let (result, extracted) = execute_and_record(db, &req, &workspace_id, &env_id, &mut active, &global)?;
+    let (result, extracted, tests) = execute_and_record(db, &req, &workspace_id, &env_id, &mut active, &global)?;
     match result {
         Ok(r) => Ok(json!({
             "status": r.status,
@@ -815,6 +817,7 @@ fn run_request(
             "resolvedUrl": r.resolved_url,
             "sentHeaders": r.sent_headers,
             "extracted": extracted,
+            "tests": tests,
         })),
         Err(e) => Err(e),
     }
@@ -856,7 +859,7 @@ fn run_sequence(
     let mut all_extracted = HashMap::new();
     let mut stopped_early = false;
     for req in reqs {
-        let (result, extracted) =
+        let (result, extracted, tests) =
             execute_and_record(db, &req, &workspace_id, &env_id, &mut active, &global)?;
         for (k, v) in &extracted {
             all_extracted.insert(k.clone(), v.clone());
@@ -865,7 +868,7 @@ fn run_sequence(
             Ok(r) => RunStepResult {
                 request_id: req.id.clone(),
                 name: req.name.clone(),
-                ok: true,
+                ok: tests.iter().all(|t| t.passed),
                 status: Some(r.status),
                 status_text: Some(r.status_text),
                 elapsed_ms: Some(r.elapsed_ms),
@@ -873,6 +876,7 @@ fn run_sequence(
                 body: Some(r.body),
                 error: None,
                 extracted,
+                tests,
             },
             Err(e) => RunStepResult {
                 request_id: req.id.clone(),
@@ -885,6 +889,7 @@ fn run_sequence(
                 body: None,
                 error: Some(e),
                 extracted,
+                tests,
             },
         };
         let failed = !step.ok;
@@ -908,7 +913,14 @@ fn execute_and_record(
     environment_id: &str,
     active: &mut HashMap<String, String>,
     global: &HashMap<String, String>,
-) -> Result<(Result<http_exec::SendRequestResult, String>, HashMap<String, String>), String> {
+) -> Result<
+    (
+        Result<http_exec::SendRequestResult, String>,
+        HashMap<String, String>,
+        Vec<TestResult>,
+    ),
+    String,
+> {
     let headers = inpost_core::httputil::parse_kv_pairs(&req.headers_json);
     let (body_pairs, body_files) = inpost_core::httputil::form_rows(&req.body_pairs_json);
     let path_vars = inpost_core::httputil::parse_kv_pairs(&req.path_vars_json);
@@ -940,7 +952,10 @@ fn execute_and_record(
     }, db.trust_system_certs()?);
 
     let mut extracted = HashMap::new();
+    let mut tests = Vec::new();
     if let Ok(ref r) = result {
+        // Before extractors, so `{{id}}` is the value that was sent, not the one just received.
+        tests = r.run_tests(&req.tests_json, active, global);
         let written = inpost_core::extract::apply_extractors(
             &r.body,
             &req.extractors_json,
@@ -1059,7 +1074,7 @@ fn execute_and_record(
         },
     };
     let _ = db.insert_history(entry);
-    Ok((result, extracted))
+    Ok((result, extracted, tests))
 }
 
 #[cfg(test)]

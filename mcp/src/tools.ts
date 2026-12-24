@@ -20,6 +20,8 @@ type RequestRow = {
   queryJson?: string;
   /** Post-response extractors: [{"key":"bookingId","value":"$.data.id","enabled":true}] */
   extractorsJson?: string;
+  /** Response tests: [{"key":"status","value":"200","enabled":true}] */
+  testsJson?: string;
   sortOrder?: number;
 };
 
@@ -123,6 +125,15 @@ const requestFields = {
         "enabled:false rows stay in the Extract table (unchecked) but are not written to the env — same rule as Params/Headers. " +
         "key = env var name; value = JSONPath ($.a.b, $.items[0].id, $[\"a\"]['b'], $.items[*].id → JSON array). Missing paths are skipped. " +
         "Applied by run_request / run_folder / run_collection and the UI Send.",
+    ),
+  testsJson: z
+    .string()
+    .optional()
+    .describe(
+      'Checks run on every response (same row shape as extractorsJson): [{"key":"status","value":"200"},{"key":"$.data.id","value":"exists"},{"key":"time","value":"< 500"},{"key":"header Content-Type","value":"contains json"}]. ' +
+        "key = status | time (ms) | body | header <Name> | JSONPath. " +
+        "value = x (equals) | != x | < n | <= n | > n | >= n | contains x | exists | missing; status also takes 2xx. {{vars}} work in value. " +
+        "enabled:false rows are skipped. Results come back as tests: [{name, passed, message}].",
     ),
 };
 
@@ -345,6 +356,7 @@ export function registerTools(server: McpServer) {
         pathVarsJson: args.pathVarsJson ?? "[]",
         queryJson: args.queryJson ?? "[]",
         extractorsJson: args.extractorsJson ?? "[]",
+        testsJson: args.testsJson ?? "[]",
       };
       return toolText(await bridge("POST", "/v1/requests", row));
     },
@@ -499,7 +511,7 @@ export function registerTools(server: McpServer) {
       "Pass environmentId to run against that env for this call only (does NOT change the UI active env).",
       "Omit environmentId to use whatever is currently active.",
       "Optional vars: one-shot overrides for this call (not persisted); request extractorsJson still writes through to the saved env after a JSON response.",
-      "Result includes extracted: { var: value } for any extractors that fired.",
+      "Result includes extracted: { var: value } for any extractors that fired, and tests: [{ name, passed, message }] from testsJson.",
       "Compare Local vs Prod: call run_request twice with the same requestId and different environmentIds",
       "(from list_environments); compare status, resolvedUrl, and body in the two results.",
       "Both runs appear in History.",
@@ -536,7 +548,7 @@ export function registerTools(server: McpServer) {
     [
       "Run every request under a folder (and nested folders) in sidebar sortOrder.",
       "Between steps, each request's extractorsJson writes into the chosen environment so later steps can use {{vars}}.",
-      "Each step lands in History. stopOnError defaults true.",
+      "Each step lands in History. A step fails (ok: false) on a network error or a failed test (testsJson); a 4xx/5xx alone does not. stopOnError defaults true.",
       "Returns { steps: [...], extracted: {...}, stoppedEarly }.",
     ].join(" "),
     {
@@ -552,7 +564,7 @@ export function registerTools(server: McpServer) {
       stopOnError: z
         .boolean()
         .optional()
-        .describe("Stop when a step fails (network error). Default true."),
+        .describe("Stop when a step fails (network error or failed test). Default true."),
     },
     async ({ folderId, environmentId, vars, stopOnError }) =>
       toolText(

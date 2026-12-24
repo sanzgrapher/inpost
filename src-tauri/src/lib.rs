@@ -253,6 +253,17 @@ fn apply_response_extractors(
     Ok(extracted)
 }
 
+/// Check a response against a request's testsJson. `active_vars` are the ones the request was sent with.
+#[tauri::command]
+fn run_response_tests(
+    tests_json: String,
+    result: SendRequestResult,
+    active_vars: HashMap<String, String>,
+    global_vars: HashMap<String, String>,
+) -> Vec<inpost_core::check::TestResult> {
+    result.run_tests(&tests_json, &active_vars, &global_vars)
+}
+
 #[tauri::command]
 fn get_parent_auth(
     state: tauri::State<'_, Arc<Db>>,
@@ -676,6 +687,7 @@ pub fn run() {
             send_http_request,
             resolve_env_maps,
             apply_response_extractors,
+            run_response_tests,
             json_path_filter,
             request_as_curl,
             parse_curl,

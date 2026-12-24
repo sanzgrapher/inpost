@@ -46,7 +46,8 @@
 - [x] Auth inherit-from-folder; multipart file bytes on the wire — [#1](https://github.com/sanzgrapher/inpost/issues/1)
 - [x] cURL import (paste in URL bar) / Copy as cURL
 - [x] Save response as example (UI + MCP)
-- [ ] Response tests/asserts; examples in OpenAPI export
+- [x] Response tests (UI + MCP)
+- [ ] Rename an example; examples in OpenAPI export
 - [x] [#5](https://github.com/sanzgrapher/inpost/issues/5) request chaining: `set_environment_vars`, `extractorsJson` (JSONPath), `run_folder` / `run_collection`, per-run `vars` — declarative (not full script sandbox; Scripts still deferred)
 - [ ] Docs polish: image upload/paste, per-folder descriptions, "View complete documentation" collection page listing all requests (Postman-style)
 
@@ -75,6 +76,14 @@
 ---
 
 ## Trace log (newest first)
+
+### 2026-12-24 — Response tests (UI + MCP)
+**User asked:** Proceed with response tests.
+**Did:** Branch `feat/response-tests`.
+- Request **Tests** tab: rows of check → expected (`status`, `time`, `body`, `header X`, JSONPath; equals, `!=`, `<`, `contains`, `exists`, `missing`, `2xx`). Results in a response **Tests n/m** tab. Engine + syntax: `crates/inpost-core/src/check.rs`; stored in `requests.tests_json`, same row format as extractors.
+- MCP: `testsJson` on create/update, `tests` in run results. A failed test fails the step in folder/collection runs, so `stopOnError` stops there; the run toast names failed requests.
+- Fix: the Extract table lost a row if the value was typed before the variable.
+**Needs next:** User click-test, then push/merge. Results aren't stored in history; `testsJson` isn't in OpenAPI export.
 
 ### 2026-12-24 — Response examples (UI + MCP), zod 4, faster check workflow
 **User asked:** Do zod and the CI check, then saving responses as examples; is it needed on MCP too?
