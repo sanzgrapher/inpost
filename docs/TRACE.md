@@ -12,7 +12,7 @@
 | **Phase** | Phase 0 ✅ · Phase 1 MCP ✅ · Phase 2 ✅ · Local workspaces ✅ · Settings tab ✅ · Release pipeline ✅ |
 | **Next up** | Phase 3 sync-engine spike (PowerSync vs ElectricSQL) |
 | **Auto-update** | **A (notify-only)** ✅ — GitHub latest release check + toast / Settings Download. Full in-app install (B) still backlog |
-| **Release** | **v0.1.4** (response examples, response tests, history rows, Extract fix) |
+| **Release** | **v0.1.5** (keep running in the tray, one running copy, clearer MCP error) |
 | **OpenAPI MCP** | `import_openapi` / `export_openapi`: `summary` = request name; `tags` = folders (3.2 `parent` when nested) |
 | **PokéAPI ws** | Docs + env-wired requests filled via MCP (Prod active) |
 | **App** | Tauri 2 + React + SQLite · `com.inpost.desktop` · MIT |
@@ -84,7 +84,8 @@
 - `tauri-plugin-single-instance`: a second launch shows the running window. Before, it overwrote `session.json` and broke MCP for the first one. Tests that start the debug app beside `tauri dev` need `dbus-run-session`.
 - MCP says "Inpost is not running" instead of "fetch failed".
 - Release build checked on Hyprland with the real tray. Windows and Mac paths (left click, Dock click) not run.
-**Needs next:** User click-test, merge both branches, release v0.1.5, update the Arch package.
+- User click-tested; merged with `feat/arch-package` and released as v0.1.5.
+**Needs next:** Install the 0.1.5 Arch package. Ideas: start at login, rename an example.
 
 ### 2026-12-24 — Arch package for daily use
 **User asked:** Install Inpost here as a regular app.
