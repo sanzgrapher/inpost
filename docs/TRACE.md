@@ -12,7 +12,7 @@
 | **Phase** | Phase 0 ✅ · Phase 1 MCP ✅ · Phase 2 ✅ · Local workspaces ✅ · Settings tab ✅ · Release pipeline ✅ |
 | **Next up** | Phase 3 sync-engine spike (PowerSync vs ElectricSQL) |
 | **Auto-update** | **A (notify-only)** ✅ — GitHub latest release check + toast / Settings Download. Full in-app install (B) still backlog |
-| **Release** | **v0.1.3** (auth inherit, multipart files, cURL, system certificates, file picker) |
+| **Release** | **v0.1.4** (response examples, response tests, history rows, Extract fix) |
 | **OpenAPI MCP** | `import_openapi` / `export_openapi`: `summary` = request name; `tags` = folders (3.2 `parent` when nested) |
 | **PokéAPI ws** | Docs + env-wired requests filled via MCP (Prod active) |
 | **App** | Tauri 2 + React + SQLite · `com.inpost.desktop` · MIT |
@@ -76,6 +76,11 @@
 ---
 
 ## Trace log (newest first)
+
+### 2026-12-24 — Cut v0.1.4
+**User asked:** Release it.
+**Did:** Bumped `0.1.3`→`0.1.4`; tag after the `check` workflow passes on `main`.
+**Needs next:** User decisions: close #4 (AppImage) and #5 (chaining), publish or delete `release-notes-v0.1.1.md`. Later: rename an example, OpenAPI export of examples/tests, code signing.
 
 ### 2026-12-24 — Response tests (UI + MCP)
 **User asked:** Proceed with response tests.
