@@ -29,7 +29,7 @@ Inpost is a fast desktop app for building, sending and testing HTTP requests. Yo
 
 ## Features
 
-| | |
+| Area | What you get |
 |---|---|
 | **Requests** | JSON, text, form and file upload bodies, path and query parameters, bearer, basic and API key auth |
 | **Organise** | Workspaces, collections and nested folders, with auth inherited from the parent |
