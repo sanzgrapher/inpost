@@ -8,12 +8,16 @@ on:
 jobs:
   gates:
     runs-on: ubuntu-22.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
       - uses: dtolnay/rust-toolchain@stable
 
+      - uses: Swatinem/rust-cache@v2
+
       - name: Install Linux system deps (for cargo link-check)
+        timeout-minutes: 5   # apt mirrors once hung for 24 min
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
