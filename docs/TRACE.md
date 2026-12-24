@@ -83,8 +83,8 @@
 - **Fix:** capping a stored body at 256 KiB could panic inside a multi-byte character.
 - **History rail rows:** status and time share one right edge, 4xx/5xx are red, copy button sits inside the row highlight.
 - **zod 4** in `mcp` (npm audit clean). **check.yml:** Rust cache, 5 min limit on apt, 20 min on the job.
-- v0.1.3 tagged from `main` after `check` passed.
-**Needs next:** User click-test; confirm the v0.1.3 installers, notes, close #1. Not built: rename an example, OpenAPI export of examples. Then response asserts.
+- **v0.1.3 released** from `main`: 9 files, notes added, #1 closed. Published AppImage passed the smoke test on Arch; Windows, Mac, deb and rpm not run.
+**Needs next:** User click-test, then push and merge this branch. Not built: rename an example, OpenAPI export of examples. Then response asserts.
 
 ### 2026-12-24 — Merge and cut v0.1.3
 **User asked:** Click tests passed; merge to `main` and release v0.1.3.
