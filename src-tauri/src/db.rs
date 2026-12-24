@@ -128,6 +128,9 @@ pub struct HistoryEntry {
     /// Snapshot of the request that produced this response (headers/body/auth/…).
     #[serde(default)]
     pub request_json: Option<String>,
+    /// Set on saved response examples (copies of a run); None for ordinary history.
+    #[serde(default)]
+    pub example_name: Option<String>,
     pub created_at: i64,
 }
 
@@ -452,6 +455,17 @@ fn migrate(conn: &Connection) -> Result<(), String> {
         )
         .map_err(|e| e.to_string())?;
     }
+    if !has_column(conn, "request_history", "example_name")? {
+        conn.execute_batch("ALTER TABLE request_history ADD COLUMN example_name TEXT;")
+            .map_err(|e| e.to_string())?;
+    }
+    // Examples belong to their request (history outlives it); also fires on the collection cascade.
+    conn.execute_batch(
+        "CREATE TRIGGER IF NOT EXISTS delete_request_examples AFTER DELETE ON requests BEGIN
+           DELETE FROM request_history WHERE request_id = OLD.id AND example_name IS NOT NULL;
+         END;",
+    )
+    .map_err(|e| e.to_string())?;
     if !has_column(conn, "requests", "description")? {
         conn.execute_batch(
             "ALTER TABLE requests ADD COLUMN description TEXT NOT NULL DEFAULT '';",
@@ -1611,24 +1625,21 @@ impl Db {
         }
         // ponytail: cap stored bodies at 256 KiB; upgrade = blob/file offload
         const MAX: usize = 256 * 1024;
-        if let Some(ref mut b) = entry.body {
-            if b.len() > MAX {
-                b.truncate(MAX);
+        fn cap(b: &mut String) -> bool {
+            let over = b.len() > MAX;
+            if over {
+                // truncate() panics inside a multi-byte character.
+                b.truncate(b.floor_char_boundary(MAX));
                 b.push_str("\n…[truncated]");
             }
+            over
         }
-        if let Some(ref mut b) = entry.body_pretty {
-            if b.len() > MAX {
-                b.truncate(MAX);
-                b.push_str("\n…[truncated]");
-            }
-        }
+        entry.body.as_mut().map(cap);
+        entry.body_pretty.as_mut().map(cap);
         if let Some(ref mut snap) = entry.request_json {
             if let Ok(mut v) = serde_json::from_str::<serde_json::Value>(snap) {
                 if let Some(serde_json::Value::String(b)) = v.get_mut("body") {
-                    if b.len() > MAX {
-                        b.truncate(MAX);
-                        b.push_str("\n…[truncated]");
+                    if cap(b) {
                         *snap = v.to_string();
                     }
                 }
@@ -1637,8 +1648,8 @@ impl Db {
         conn.execute(
             "INSERT INTO request_history
              (id, workspace_id, request_id, method, url, status, status_text,
-              elapsed_ms, size_bytes, error, body, body_pretty, created_at, headers_json, request_json)
-             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15)",
+              elapsed_ms, size_bytes, error, body, body_pretty, created_at, headers_json, request_json, example_name)
+             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16)",
             params![
                 entry.id,
                 entry.workspace_id,
@@ -1655,6 +1666,7 @@ impl Db {
                 entry.created_at,
                 entry.headers_json,
                 entry.request_json,
+                entry.example_name,
             ],
         )
         .map_err(|e| e.to_string())?;
@@ -1678,11 +1690,12 @@ impl Db {
             created_at: r.get(12)?,
             headers_json: r.get(13)?,
             request_json: r.get(14)?,
+            example_name: r.get(15)?,
         })
     }
 
     const HISTORY_COLS: &'static str = "id, workspace_id, request_id, method, url, status, status_text,
-                        elapsed_ms, size_bytes, error, body, body_pretty, created_at, headers_json, request_json";
+                        elapsed_ms, size_bytes, error, body, body_pretty, created_at, headers_json, request_json, example_name";
 
     pub fn get_history(&self, id: &str) -> Result<Option<HistoryEntry>, String> {
         let conn = self.0.lock().map_err(|e| e.to_string())?;
@@ -1705,7 +1718,7 @@ impl Db {
         let conn = self.0.lock().map_err(|e| e.to_string())?;
         let lim = limit.clamp(1, 200);
         let sql = format!(
-            "SELECT {} FROM request_history WHERE workspace_id = ?1 ORDER BY created_at DESC LIMIT ?2",
+            "SELECT {} FROM request_history WHERE workspace_id = ?1 AND example_name IS NULL ORDER BY created_at DESC LIMIT ?2",
             Self::HISTORY_COLS.replace('\n', " ")
         );
         let mut stmt = conn.prepare(&sql).map_err(|e| e.to_string())?;
@@ -1724,7 +1737,7 @@ impl Db {
         let conn = self.0.lock().map_err(|e| e.to_string())?;
         let lim = limit.clamp(1, 100);
         let sql = format!(
-            "SELECT {} FROM request_history WHERE request_id = ?1 ORDER BY created_at DESC LIMIT ?2",
+            "SELECT {} FROM request_history WHERE request_id = ?1 AND example_name IS NULL ORDER BY created_at DESC LIMIT ?2",
             Self::HISTORY_COLS.replace('\n', " ")
         );
         let mut stmt = conn.prepare(&sql).map_err(|e| e.to_string())?;
@@ -1745,17 +1758,64 @@ impl Db {
     pub fn clear_request_history(&self, request_id: &str) -> Result<(), String> {
         let conn = self.0.lock().map_err(|e| e.to_string())?;
         conn.execute(
-            "DELETE FROM request_history WHERE request_id = ?1",
+            "DELETE FROM request_history WHERE request_id = ?1 AND example_name IS NULL",
             params![request_id],
         )
         .map_err(|e| e.to_string())?;
         Ok(())
     }
 
+    /// Copy a run into a named example of the same request; clearing history leaves it alone.
+    pub fn save_example(&self, history_id: &str, name: &str) -> Result<HistoryEntry, String> {
+        let name = name.trim();
+        if name.is_empty() {
+            return Err("example name is empty".into());
+        }
+        let mut entry = self.get_history(history_id)?.ok_or("history entry not found")?;
+        if entry.error.is_some() {
+            return Err("this run has no response to save".into());
+        }
+        let request_id = entry.request_id.clone().ok_or("this run has no saved request")?;
+        self.get_request(&request_id)?;
+        entry.id = Uuid::new_v4().to_string();
+        entry.example_name = Some(name.to_string());
+        self.insert_history(entry)
+    }
+
+    pub fn list_examples(&self, request_id: &str) -> Result<Vec<HistoryEntry>, String> {
+        let conn = self.0.lock().map_err(|e| e.to_string())?;
+        let sql = format!(
+            "SELECT {} FROM request_history WHERE request_id = ?1 AND example_name IS NOT NULL
+             ORDER BY example_name COLLATE NOCASE, created_at",
+            Self::HISTORY_COLS.replace('\n', " ")
+        );
+        let mut stmt = conn.prepare(&sql).map_err(|e| e.to_string())?;
+        let rows = stmt
+            .query_map(params![request_id], Self::map_history)
+            .map_err(|e| e.to_string())?;
+        rows.collect::<Result<Vec<_>, _>>()
+            .map_err(|e| e.to_string())
+    }
+
+    /// Deletes examples only, so an id mix-up can't remove history.
+    pub fn delete_example(&self, id: &str) -> Result<(), String> {
+        let conn = self.0.lock().map_err(|e| e.to_string())?;
+        let n = conn
+            .execute(
+                "DELETE FROM request_history WHERE id = ?1 AND example_name IS NOT NULL",
+                params![id],
+            )
+            .map_err(|e| e.to_string())?;
+        if n == 0 {
+            return Err("example not found".into());
+        }
+        Ok(())
+    }
+
     pub fn clear_workspace_history(&self, workspace_id: &str) -> Result<(), String> {
         let conn = self.0.lock().map_err(|e| e.to_string())?;
         conn.execute(
-            "DELETE FROM request_history WHERE workspace_id = ?1",
+            "DELETE FROM request_history WHERE workspace_id = ?1 AND example_name IS NULL",
             params![workspace_id],
         )
         .map_err(|e| e.to_string())?;
@@ -1829,6 +1889,7 @@ mod tests {
             body_pretty: None,
             headers_json: None,
             request_json: None,
+            example_name: None,
             created_at: 1,
         })
         .unwrap();
@@ -1982,8 +2043,50 @@ mod tests {
             body_pretty: None,
             headers_json: None,
             request_json: None,
+            example_name: None,
             created_at,
         }
+    }
+
+    #[test]
+    fn examples_outlive_history_but_not_their_request() {
+        let db = mem_db();
+        let ws = db.list_workspaces().unwrap()[0].id.clone();
+        let col = db.create_collection("C".into(), ws.clone()).unwrap();
+        let folder = db.create_folder(col.id.clone(), None, "F".into()).unwrap();
+        let req: HttpRequest = serde_json::from_value(serde_json::json!({
+            "id": "r1", "collectionId": col.id, "folderId": folder.id, "name": "R",
+            "method": "GET", "url": "https://example.com", "headersJson": "[]", "body": ""
+        }))
+        .unwrap();
+        db.upsert_request(req.clone()).unwrap();
+        // 3-byte characters: 256 KiB falls inside one.
+        let run = db
+            .insert_history(HistoryEntry {
+                request_id: Some("r1".into()),
+                body: Some("न".repeat(100_000)),
+                ..hist(ws.clone(), 1)
+            })
+            .unwrap();
+        assert!(run.body.unwrap().ends_with("[truncated]"));
+
+        assert!(db.save_example(&run.id, "  ").is_err());
+        let ex = db.save_example(&run.id, " Happy path ").unwrap();
+        assert_eq!(ex.example_name.as_deref(), Some("Happy path"));
+        assert_ne!(ex.id, run.id);
+        assert_eq!(db.list_request_history("r1".into(), 10).unwrap().len(), 1);
+        assert!(db.delete_example(&run.id).is_err(), "history rows are not examples");
+
+        db.clear_request_history("r1").unwrap();
+        db.clear_workspace_history(&ws).unwrap();
+        assert!(db.list_workspace_history(ws, 10).unwrap().is_empty());
+        db.upsert_request(req).unwrap(); // saving the request keeps them
+        assert_eq!(db.list_examples("r1").unwrap().len(), 1);
+
+        db.delete_folder(&folder.id).unwrap(); // moves the request up, doesn't delete it
+        assert_eq!(db.list_examples("r1").unwrap().len(), 1);
+        db.delete_collection(&col.id).unwrap(); // cascades to the request
+        assert!(db.get_history(&ex.id).unwrap().is_none());
     }
 
     #[test]

@@ -23,6 +23,17 @@ type RequestRow = {
   sortOrder?: number;
 };
 
+type ExampleRow = {
+  id: string;
+  exampleName: string;
+  method: string;
+  url: string;
+  status?: number | null;
+  statusText?: string | null;
+  headersJson?: string | null;
+  body?: string | null;
+};
+
 type EnvRow = {
   id: string;
   name: string;
@@ -583,6 +594,57 @@ export function registerTools(server: McpServer) {
     { historyId: z.string().min(1) },
     async ({ historyId }) =>
       toolText(await bridge("GET", `/v1/history/${encodeURIComponent(historyId)}`)),
+  );
+
+  server.tool(
+    "save_response_example",
+    "Save a past run's response as a named example of its request (e.g. \"200 OK\", \"404 not found\"). Examples stay when history is cleared. Get historyId from list_request_history after run_request.",
+    { historyId: z.string().min(1), name: z.string().min(1).max(200) },
+    async ({ historyId, name }) => {
+      const e = await bridge<{ id: string; exampleName: string }>("POST", "/v1/examples", {
+        historyId,
+        name,
+      });
+      return toolText({ id: e.id, name: e.exampleName });
+    },
+  );
+
+  server.tool(
+    "list_response_examples",
+    "List a request's saved response examples: what the API returns, without sending anything. Includes status, headers and body (long bodies are cut to maxBodyChars; get_history with the example id returns everything).",
+    {
+      requestId: z.string().min(1),
+      maxBodyChars: z.number().int().min(0).max(100_000).optional().describe("Default 4000"),
+    },
+    async ({ requestId, maxBodyChars }) => {
+      const max = maxBodyChars ?? 4000;
+      const rows = await bridge<ExampleRow[]>(
+        "GET",
+        `/v1/requests/${encodeURIComponent(requestId)}/examples`,
+      );
+      return toolText(
+        // requestJson stays out: it holds the auth values that were sent.
+        rows.map((e) => ({
+          id: e.id,
+          name: e.exampleName,
+          method: e.method,
+          url: e.url,
+          status: e.status,
+          statusText: e.statusText,
+          headers: JSON.parse(e.headersJson || "[]"),
+          body: (e.body ?? "").slice(0, max),
+          bodyTruncated: (e.body ?? "").length > max,
+        })),
+      );
+    },
+  );
+
+  server.tool(
+    "delete_response_example",
+    "Delete a saved response example (id from list_response_examples). History is not affected.",
+    { exampleId: z.string().min(1) },
+    async ({ exampleId }) =>
+      toolText(await bridge("DELETE", `/v1/examples/${encodeURIComponent(exampleId)}`)),
   );
 
   server.tool(

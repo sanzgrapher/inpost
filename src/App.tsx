@@ -7,6 +7,7 @@ import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import {
+  BookmarkPlus,
   ArrowUpCircle,
   BookOpen,
   Braces,
@@ -224,6 +225,8 @@ type SendResult = {
   resolvedUrl: string;
   /** Request headers as sent (auth, body Content-Type, Accept default included). */
   sentHeaders?: [string, string][];
+  /** Stored run (or example) this response came from. */
+  historyId?: string;
 };
 type HistoryEntry = {
   id: string;
@@ -240,10 +243,12 @@ type HistoryEntry = {
   bodyPretty?: string | null;
   headersJson?: string | null;
   requestJson?: string | null;
+  /** Set on saved response examples. */
+  exampleName?: string | null;
   createdAt: number;
 };
 type ReqTab = "overview" | "params" | "headers" | "body" | "auth" | "extract";
-type ResTab = "body" | "headers" | "history";
+type ResTab = "body" | "headers" | "history" | "examples";
 type SettingsAppSection = "general" | "shortcuts" | "mcp";
 type SettingsSection = SettingsAppSection | `ws:${string}`;
 
@@ -773,6 +778,7 @@ function historyTitle(
   h: HistoryEntry,
   titles: Map<string, string>,
 ): string {
+  if (h.exampleName) return h.exampleName;
   if (h.requestId) {
     const name = titles.get(h.requestId);
     if (name?.trim()) return name;
@@ -2086,6 +2092,7 @@ function App() {
   const [searchLoading, setSearchLoading] = useState(false);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [requestHistory, setRequestHistory] = useState<HistoryEntry[]>([]);
+  const [examples, setExamples] = useState<HistoryEntry[]>([]);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [histCache, setHistCache] = useState<Record<string, HistoryEntry>>({});
   const [viewingHistoryId, setViewingHistoryId] = useState<string | null>(null);
@@ -3662,13 +3669,46 @@ function App() {
   async function refreshRequestHistory(requestId: string | null) {
     if (!requestId) {
       setRequestHistory([]);
+      setExamples([]);
       return;
     }
-    const list = await invoke<HistoryEntry[]>("list_request_history", {
-      requestId,
-      limit: 50,
-    });
+    const [list, saved] = await Promise.all([
+      invoke<HistoryEntry[]>("list_request_history", { requestId, limit: 50 }),
+      invoke<HistoryEntry[]>("list_examples", { requestId }),
+    ]);
     setRequestHistory(list);
+    setExamples(saved);
+  }
+
+  /** The shown response, if its run is still stored (history can be cleared under it). */
+  const savableId = [...requestHistory, ...examples].find(
+    (h) => h.id === result?.historyId,
+  )?.id;
+
+  async function saveExample() {
+    if (!savableId || !result || !selectedId) return;
+    const name = await dialogs.prompt({
+      title: "Save as example",
+      label: "Example name",
+      defaultValue: `${result.status} ${result.statusText}`.trim(),
+      confirmLabel: "Save",
+    });
+    if (!name) return;
+    await invoke("save_example", { historyId: savableId, name });
+    await refreshRequestHistory(selectedId);
+    setResTab("examples");
+  }
+
+  async function deleteExample(ex: HistoryEntry) {
+    const ok = await dialogs.confirm({
+      title: "Delete example?",
+      message: `“${ex.exampleName}” will be removed from this request.`,
+      confirmLabel: "Delete",
+      danger: true,
+    });
+    if (!ok) return;
+    await invoke("delete_example", { id: ex.id });
+    setExamples((list) => list.filter((e) => e.id !== ex.id));
   }
 
   async function recordHistory(partial: {
@@ -3713,6 +3753,7 @@ function App() {
     }
     setHistCache((c) => ({ ...c, [entry.id]: entry }));
     setViewingHistoryId(entry.id);
+    return entry.id;
   }
 
   function historyRequestSnapshot(
@@ -3779,6 +3820,7 @@ function App() {
       sizeBytes: h.sizeBytes ?? undefined,
       elapsedMs: h.elapsedMs ?? 0,
       resolvedUrl: h.url,
+      historyId: h.id,
     });
     setResTab("body");
   }
@@ -3862,7 +3904,7 @@ function App() {
       } catch {
         /* extractors are best-effort; don't fail the send */
       }
-      await recordHistory({
+      const historyId = await recordHistory({
         requestId: saved.id,
         method: saved.method,
         url: res.resolvedUrl || saved.url,
@@ -3889,6 +3931,7 @@ function App() {
           globalVars,
         ),
       });
+      setResult((r) => (r === res ? { ...res, historyId } : r));
     } catch (e) {
       const msg = String(e);
       setError(msg);
@@ -4787,6 +4830,9 @@ function App() {
   );
   bridgeChangedRef.current = async ({ method, path }) => {
     if (path === "/v1/parent-auth") setParentAuthRev((n) => n + 1);
+    if (path.startsWith("/v1/examples") && selectedId && !isSpecialTab(selectedId)) {
+      void refreshRequestHistory(selectedId);
+    }
     await Promise.all([
       refreshWorkspaces(),
       refreshCollections(),
@@ -6283,9 +6329,9 @@ function App() {
                   </div>
                 );
               }
-              const reqName = entry.requestId
-                ? requestTitles.get(entry.requestId)
-                : null;
+              const reqName =
+                entry.exampleName ??
+                (entry.requestId ? requestTitles.get(entry.requestId) : null);
               const histReq = entry.requestId
                 ? requests.find((r) => r.id === entry.requestId)
                 : undefined;
@@ -6799,6 +6845,14 @@ function App() {
                           ? ` (${requestHistory.length})`
                           : ""}
                       </button>
+                      <button
+                        type="button"
+                        className={resTab === "examples" ? "active" : ""}
+                        onClick={() => setResTab("examples")}
+                      >
+                        Examples
+                        {examples.length ? ` (${examples.length})` : ""}
+                      </button>
                     </div>
                     <div className="response-actions">
                       {result && (
@@ -6812,6 +6866,18 @@ function App() {
                           <span>{responseSize}</span>
                         </div>
                       )}
+                      <button
+                        type="button"
+                        className="hist-ico-btn"
+                        data-tip="Save response as example"
+                        aria-label="Save response as example"
+                        disabled={!savableId}
+                        onClick={() =>
+                          void saveExample().catch((e) => setError(String(e)))
+                        }
+                      >
+                        <BookmarkPlus {...I} />
+                      </button>
                       <div className="req-history-wrap" ref={historyPopRef}>
                         <button
                           type="button"
@@ -6840,7 +6906,7 @@ function App() {
                                     const ok = await dialogs.confirm({
                                       title: "Clear request history?",
                                       message:
-                                        "Delete all saved responses for this request.",
+                                        "Delete this request’s past runs. Saved examples stay.",
                                       confirmLabel: "Delete all",
                                       danger: true,
                                     });
@@ -6951,7 +7017,7 @@ function App() {
                     </div>
                   </div>
 
-                  {!result && !error && resTab !== "history" && (
+                  {!result && !error && resTab !== "history" && resTab !== "examples" && (
                     <div className="empty-response">
                       <div className="empty-illustration">⇄</div>
                       <h3>No response yet</h3>
@@ -6968,7 +7034,7 @@ function App() {
                     </div>
                   )}
 
-                  {error && resTab !== "history" && (
+                  {error && resTab !== "history" && resTab !== "examples" && (
                     <div className="error-panel">
                       <h3>Request error — no response received</h3>
                       <pre>{error}</pre>
@@ -6998,6 +7064,65 @@ function App() {
                     </div>
                   )}
 
+                  {resTab === "examples" && (
+                    <div className="res-history-tab">
+                      <div className="res-history-head">
+                        <span className="muted">
+                          Saved responses. Clearing history keeps them.
+                        </span>
+                      </div>
+                      {examples.length === 0 ? (
+                        <div className="req-history-empty">
+                          No examples yet. Send the request, then use the
+                          bookmark button above to save its response.
+                        </div>
+                      ) : (
+                        <ul className="req-history-list res-history-list">
+                          {examples.map((ex) => (
+                            <li key={ex.id} className="req-history-row">
+                              <button
+                                type="button"
+                                className={`req-history-item ${
+                                  result?.historyId === ex.id ? "current" : ""
+                                }`}
+                                onClick={() => applyHistoryEntry(ex)}
+                              >
+                                <span className="truncate">{ex.exampleName}</span>
+                                <span
+                                  className={(ex.status ?? 0) < 400 ? "ok" : "bad"}
+                                >
+                                  {historyMeta(ex)}
+                                </span>
+                              </button>
+                              <button
+                                type="button"
+                                className="req-history-popout"
+                                data-tip="Open full snapshot"
+                                aria-label={`Open ${ex.exampleName}`}
+                                onClick={() => openHistoryTab(ex)}
+                              >
+                                <ExternalLink {...Ism} />
+                              </button>
+                              <button
+                                type="button"
+                                className="req-history-popout"
+                                data-tip="Delete example"
+                                aria-label={`Delete ${ex.exampleName}`}
+                                onClick={() =>
+                                  void deleteExample(ex).catch((e) =>
+                                    setError(String(e)),
+                                  )
+                                }
+                              >
+                                <Trash2 {...Ism} />
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  )}
+
                   {resTab === "history" && (
                     <div className="res-history-tab">
                       <div className="res-history-head">
@@ -7012,7 +7137,7 @@ function App() {
                               const ok = await dialogs.confirm({
                                 title: "Clear request history?",
                                 message:
-                                  "Delete all saved responses for this request.",
+                                  "Delete this request’s past runs. Saved examples stay.",
                                 confirmLabel: "Delete all",
                                 danger: true,
                               });

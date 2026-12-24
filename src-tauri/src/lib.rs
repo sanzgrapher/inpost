@@ -556,6 +556,28 @@ fn delete_history(state: tauri::State<'_, Arc<Db>>, id: String) -> Result<(), St
 }
 
 #[tauri::command]
+fn save_example(
+    state: tauri::State<'_, Arc<Db>>,
+    history_id: String,
+    name: String,
+) -> Result<HistoryEntry, String> {
+    state.save_example(&history_id, &name)
+}
+
+#[tauri::command]
+fn list_examples(
+    state: tauri::State<'_, Arc<Db>>,
+    request_id: String,
+) -> Result<Vec<HistoryEntry>, String> {
+    state.list_examples(&request_id)
+}
+
+#[tauri::command]
+fn delete_example(state: tauri::State<'_, Arc<Db>>, id: String) -> Result<(), String> {
+    state.delete_example(&id)
+}
+
+#[tauri::command]
 fn clear_request_history(
     state: tauri::State<'_, Arc<Db>>,
     request_id: String,
@@ -673,6 +695,9 @@ pub fn run() {
             insert_history,
             get_history,
             delete_history,
+            save_example,
+            list_examples,
+            delete_example,
             clear_request_history,
             clear_workspace_history,
         ])

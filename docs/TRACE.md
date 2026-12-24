@@ -45,7 +45,8 @@
 - [ ] [#4](https://github.com/sanzgrapher/inpost/issues/4) AppImage WebKit SIGABRT — fix in CI (strip libwayland-client) + crash reload; needs a release + reporter confirmation
 - [x] Auth inherit-from-folder; multipart file bytes on the wire — [#1](https://github.com/sanzgrapher/inpost/issues/1)
 - [x] cURL import (paste in URL bar) / Copy as cURL
-- [ ] Save response as example; response tests/asserts
+- [x] Save response as example (UI + MCP)
+- [ ] Response tests/asserts; examples in OpenAPI export
 - [x] [#5](https://github.com/sanzgrapher/inpost/issues/5) request chaining: `set_environment_vars`, `extractorsJson` (JSONPath), `run_folder` / `run_collection`, per-run `vars` — declarative (not full script sandbox; Scripts still deferred)
 - [ ] Docs polish: image upload/paste, per-folder descriptions, "View complete documentation" collection page listing all requests (Postman-style)
 
@@ -74,6 +75,15 @@
 ---
 
 ## Trace log (newest first)
+
+### 2026-12-24 — Response examples (UI + MCP), zod 4, faster check workflow
+**User asked:** Do zod and the CI check, then saving responses as examples; is it needed on MCP too?
+**Did:** Branch `feat/response-examples`.
+- **Examples:** bookmark button in the response bar → named copy of the run; new **Examples** tab (view, open snapshot, delete). Stored as `request_history` rows with `example_name`; history lists and clears skip them, a trigger deletes them with their request. MCP: `save_response_example`, `list_response_examples` (leaves out sent auth), `delete_response_example`; `get_history` works with an example id.
+- **Fix:** capping a stored body at 256 KiB could panic inside a multi-byte character.
+- **zod 4** in `mcp` (npm audit clean). **check.yml:** Rust cache, 5 min limit on apt, 20 min on the job.
+- v0.1.3 tagged from `main` after `check` passed.
+**Needs next:** User click-test; confirm the v0.1.3 installers, notes, close #1. Not built: rename an example, OpenAPI export of examples. Then response asserts.
 
 ### 2026-12-24 — Merge and cut v0.1.3
 **User asked:** Click tests passed; merge to `main` and release v0.1.3.

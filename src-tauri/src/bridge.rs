@@ -236,6 +236,38 @@ fn handle(
                 Err(e) => json_err(500, e),
             }
         }
+        (&Method::Get, p) if p.starts_with("/v1/requests/") && p.ends_with("/examples") => {
+            let id = p
+                .trim_start_matches("/v1/requests/")
+                .trim_end_matches("/examples");
+            match db.list_examples(id) {
+                Ok(v) => json_ok(v),
+                Err(e) => json_err(500, e),
+            }
+        }
+        (&Method::Post, "/v1/examples") => {
+            #[derive(Deserialize)]
+            #[serde(rename_all = "camelCase")]
+            struct Body {
+                history_id: String,
+                name: String,
+            }
+            match read_body(&mut request).and_then(|b| {
+                serde_json::from_slice::<Body>(&b).map_err(|e| e.to_string())
+            }) {
+                Ok(b) => match db.save_example(&b.history_id, &b.name) {
+                    Ok(v) => json_ok(v),
+                    Err(e) => json_err(400, e),
+                },
+                Err(e) => json_err(400, e),
+            }
+        }
+        (&Method::Delete, p) if p.starts_with("/v1/examples/") => {
+            match db.delete_example(p.trim_start_matches("/v1/examples/")) {
+                Ok(()) => json_ok(json!({ "ok": true })),
+                Err(e) => json_err(404, e),
+            }
+        }
         (&Method::Get, "/v1/collections") => {
             let wid = query_param(&url, "workspaceId");
             match db.list_collections(wid) {
@@ -1004,6 +1036,7 @@ fn execute_and_record(
             body_pretty: r.body_pretty.clone(),
             headers_json: Some(serde_json::to_string(&r.headers).unwrap_or_else(|_| "[]".into())),
             request_json: request_json(&r.resolved_url, Some(&r.sent_headers)),
+            example_name: None,
             created_at,
         },
         Err(e) => HistoryEntry {
@@ -1021,6 +1054,7 @@ fn execute_and_record(
             body_pretty: None,
             headers_json: None,
             request_json: request_json(&req.url, None),
+            example_name: None,
             created_at,
         },
     };
