@@ -21,7 +21,7 @@
 | **MCP ref** | Localhost bridge + `session.json` + bundled `stdio.mjs`; Requestly MCP *packaging* (open MIT SDK) |
 | **Run** | `npm run build:mcp && npm run tauri dev` (or `npm run tauri dev` which runs build:mcp first) |
 | **Check** | `npm run check` → `cargo test -p inpost-core` + `src/searchQuery.ts` / `src/shortcuts.ts` / `src/workspaceSession.ts` / `src/envVar.ts` / `src/envSync.ts` / `src/reqMeta.ts` / `src/tabClose.ts` self-checks |
-| **Dev MCP (WSL)** | `inpost-dev-v11` in `~/.cursor/mcp.json` → dev data dir `stdio.mjs`; bump `vN` after every `mcp/src` change (see AGENTS.md). Windows prod = `inpost` in Windows config |
+| **Dev MCP** | `inpost-dev` → `~/.local/share/com.inpost.desktop.dev/mcp/stdio.mjs`; installed app = `inpost` (see AGENTS.md) |
 | **MCP config** | Keep app open; point Cursor at `~/.local/share/com.inpost.desktop/mcp/stdio.mjs` (Linux) / `%APPDATA%\com.inpost.desktop\mcp\stdio.mjs` (Windows) — or copy from **Settings → MCP** |
 
 ### Key docs
@@ -74,6 +74,11 @@
 ---
 
 ## Trace log (newest first)
+
+### 2026-12-24 — Dev app separated from installed app, smaller builds, npm audit
+**User asked:** Proceed with the three remaining setup items, then push the branch as a backup.
+**Did:** Debug builds use `com.inpost.desktop.dev` for database, MCP session and webview storage, and show "Inpost Dev" (`APP_ID` in `db.rs`, context override in `lib.rs`). `preflight.sh` and README point at `target/release/bundle`. Dev profile drops dependency debug info (`target/debug` 6.2 GB → 1.9 GB). npm audit fixed for the app; `mcp` keeps one (zod 3 → 4 is breaking). Verified: 42 Rust tests, 9 TS self-checks, debug + release builds, and both apps running side by side with separate data, including MCP over stdio.
+**Needs next:** Click-check: Authorization modal, file picker, cURL paste / Copy as cURL, certificate toggle. `mcp` zod 4. Merge to `main`, cut v0.1.3. Then save response as example, response asserts.
 
 ### 2026-12-24 — Trust system certificates (setting)
 **User asked:** Make Inpost trust system CAs so `https://*.test` works, as a setting, since other users may not have such certificates.

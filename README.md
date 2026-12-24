@@ -32,7 +32,7 @@ Before pushing, run the full release pipeline locally — the **same** gate sequ
 ./scripts/preflight.sh        # = npm run preflight + artifact summary
 ```
 
-This runs `build:mcp → tsc --noEmit → cargo test + tsx self-checks → vite build → cargo build --release → tauri build`, then lists the **Linux** installers under `src-tauri/target/release/bundle/` (Tauri only produces installers for the OS it runs on — Windows `.msi`/`.exe` and macOS `.dmg`/`.app` are built in CI, see below).
+This runs `build:mcp → tsc --noEmit → cargo test + tsx self-checks → vite build → cargo build --release → tauri build`, then lists the **Linux** installers under `target/release/bundle/` (Tauri only produces installers for the OS it runs on — Windows `.msi`/`.exe` and macOS `.dmg`/`.app` are built in CI, see below).
 
 CI:
 

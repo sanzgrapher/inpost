@@ -573,6 +573,14 @@ fn clear_workspace_history(
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let mut context = tauri::generate_context!();
+    if cfg!(debug_assertions) {
+        let config = context.config_mut();
+        config.identifier = db::APP_ID.into();
+        for w in &mut config.app.windows {
+            w.title.push_str(" Dev");
+        }
+    }
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
@@ -668,6 +676,6 @@ pub fn run() {
             clear_request_history,
             clear_workspace_history,
         ])
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("error while running tauri application");
 }

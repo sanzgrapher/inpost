@@ -6,3 +6,10 @@ resolver = "2"
 edition = "2021"
 license = "MIT"
 version = "0.1.2"
+
+# Keeps target/ small: line numbers in our own backtraces, no debug info for dependencies.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false

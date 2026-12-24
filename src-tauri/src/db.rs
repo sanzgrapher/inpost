@@ -139,10 +139,18 @@ pub struct TreeOrderItem {
     pub id: String,
 }
 
+/// Debug builds (`tauri dev`) get their own identity, so they never touch an installed
+/// Inpost's database, MCP session or webview storage. Release must match tauri.conf.json.
+pub const APP_ID: &str = if cfg!(debug_assertions) {
+    "com.inpost.desktop.dev"
+} else {
+    "com.inpost.desktop"
+};
+
 pub fn data_dir() -> PathBuf {
     dirs::data_dir()
         .unwrap_or_else(|| PathBuf::from("."))
-        .join("com.inpost.desktop")
+        .join(APP_ID)
 }
 
 pub fn mcp_dir() -> PathBuf {

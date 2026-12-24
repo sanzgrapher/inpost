@@ -303,7 +303,7 @@ function mcpCursorConfig(stdioPath: string): string {
   return JSON.stringify(
     {
       mcpServers: {
-        inpost: {
+        [import.meta.env.DEV ? "inpost-dev" : "inpost"]: {
           command: "node",
           args: [stdioPath],
         },
@@ -1003,7 +1003,7 @@ function TitleBar({
           data-tauri-drag-region
         />
         <span className="titlebar-label" data-tauri-drag-region>
-          Inpost
+          {import.meta.env.DEV ? "Inpost Dev" : "Inpost"}
         </span>
         <div className="ws-picker" ref={rootRef}>
           <button

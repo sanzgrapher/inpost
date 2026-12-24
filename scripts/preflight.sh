@@ -7,8 +7,8 @@
 set -u
 cd "$(dirname "$0")/.."
 
-# tauri build writes to CARGO_TARGET_DIR/release/bundle (default src-tauri/target).
-CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-src-tauri/target}"
+# tauri build writes to CARGO_TARGET_DIR/release/bundle (default target/, the workspace root).
+CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-target}"
 BUNDLE_DIR="$CARGO_TARGET_DIR/release/bundle"
 
 step() { printf '\n\033[1;36m▶ %s\033[0m\n' "$*"; }

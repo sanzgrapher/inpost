@@ -35,6 +35,10 @@ Not lazy about: understanding the problem (read it fully and trace the real flow
 
 Read and update **`docs/TRACE.md`** every session (status, backlog, append trace). Rule: `.cursor/rules/trace.mdc`.
 
+## Dev and installed app are separate
+
+`tauri dev` (any debug build) uses the identity `com.inpost.desktop.dev`; an installed Inpost uses `com.inpost.desktop` (`APP_ID` in `src-tauri/src/db.rs`). Database, MCP session and webview storage never mix. Do not point development or tests at the installed app's data.
+
 ## Dev MCP server name
 
-Cursor in WSL uses `inpost-dev-vN` in `~/.cursor/mcp.json` → the dev build's `~/.local/share/com.inpost.desktop/mcp/stdio.mjs` (the Windows prod app is `inpost` in the Windows config; never point the dev entry there). After changing `mcp/src/**`: `npm run build:mcp`, let `tauri dev` relaunch (it copies the bundle on launch), then bump `N` by one so Cursor spawns the new server without a manual reload.
+Agents use `inpost-dev` → `~/.local/share/com.inpost.desktop.dev/mcp/stdio.mjs`; the installed app is `inpost`. MCP configs need the full path, not `~`. After changing `mcp/src/**`: `npm run build:mcp`, let `tauri dev` relaunch (it copies the bundle on launch), then restart the MCP server in the client. In Cursor, renaming the entry (`inpost-dev-v2`, …) does that without a manual reload.
