@@ -1,0 +1,4 @@
+# "stable", not an exact version: CI installs the macOS cross targets for stable only.
+[toolchain]
+channel = "stable"
+profile = "minimal"

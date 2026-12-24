@@ -75,6 +75,11 @@
 
 ## Trace log (newest first)
 
+### 2026-12-24 — Project pins, Tauri version alignment, first build on Arch
+**User asked:** Continue the setup after installing `rustup`.
+**Did:** Added `.mise.toml` (Node 22), `rust-toolchain.toml` (`stable`, minimal) and `DEV.md`. Aligned crates with npm: tauri 2.11.5→2.12.7, tauri-plugin-dialog 2.7.3→2.8.4 (`Cargo.lock` only). Green: 41 Rust tests, 9 TS self-checks, tsc, `tauri build --no-bundle`. Smoke-tested the release binary on Hyprland (native Wayland, temp `XDG_DATA_HOME`) through the bridge: auth inherit (collection, folder override, none), multipart file bytes, missing file error. Not clicked through: Authorization modal, native file picker, cURL paste, Copy as cURL.
+**Needs next:** Click-check those UI parts. Confirmed bug: requests to `https://*.test` fail because reqwest only trusts bundled webpki roots, not the system store (mkcert CA). Then dev/daily separation, `preflight.sh` path, `target/` cleanup task, `npm audit` (6, incl. Vite dev server and markdown-it), v0.1.3.
+
 ### 2026-12-24 — Arch setup analysis + repo cleanup
 **User asked:** Analyze setup on the new Arch/Wayland machine (no mess, dev separate from daily use), then commit pending work and clean WSL leftovers.
 **Did:** Branch `feat/auth-inherit-multipart-curl`: committed the 2026-11-07 work as is (not built here; Rust not installed yet). Removed unused `src-tauri/Cargo.lock` (workspace root lock is used) and template SVGs. `src-tauri/resources/mcp/stdio.mjs` is no longer tracked: `npm run build:mcp` generates it (dev, build and CI already run that first); fixed its `.gitignore` path.
