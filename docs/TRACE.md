@@ -2,7 +2,7 @@
 
 **Purpose:** Living log so any new chat stays on track. Agents **read this first**, then **append** after each user request they work on.
 
-**Last updated:** 2026-11-07 (auth inherit, multipart files, cURL)
+**Last updated:** 2026-12-24 (moved to Arch; repo cleanup)
 
 ---
 
@@ -74,6 +74,11 @@
 ---
 
 ## Trace log (newest first)
+
+### 2026-12-24 — Arch setup analysis + repo cleanup
+**User asked:** Analyze setup on the new Arch/Wayland machine (no mess, dev separate from daily use), then commit pending work and clean WSL leftovers.
+**Did:** Branch `feat/auth-inherit-multipart-curl`: committed the 2026-11-07 work as is (not built here; Rust not installed yet). Removed unused `src-tauri/Cargo.lock` (workspace root lock is used) and template SVGs. `src-tauri/resources/mcp/stdio.mjs` is no longer tracked: `npm run build:mcp` generates it (dev, build and CI already run that first); fixed its `.gitignore` path.
+**Needs next:** Install `rustup`; add `.mise.toml`, `rust-toolchain.toml` (`stable`, same as CI) and `DEV.md`; align npm/Rust Tauri versions (api 2.12 vs tauri 2.11, dialog 2.8 vs 2.7), then build and test. Then: separate dev identifier/data dir, trust system CAs (`https://*.test`), fix `preflight.sh` bundle path (`target/`), `target/` cleanup task, v0.1.3. v0.1.1 release notes were never published (`release-notes-v0.1.1.md`, untracked).
 
 ### 2026-11-07 — Auth inherit, multipart file bytes, cURL import/copy
 **User asked:** Next features: auth inherit, multipart file bytes, cURL import/copy, save response as example, response asserts (doing in order).

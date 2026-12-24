@@ -15,8 +15,8 @@ target
 src-tauri/target
 mcp/node_modules/
 mcp/dist/
-resources/mcp/*.mjs
-!resources/mcp/.gitkeep
+src-tauri/resources/mcp/*.mjs
+!src-tauri/resources/mcp/.gitkeep
 target
 src-tauri/target
 *.db
