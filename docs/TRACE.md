@@ -77,6 +77,11 @@
 
 ## Trace log (newest first)
 
+### 2026-12-24 — Arch package for daily use
+**User asked:** Install Inpost here as a regular app.
+**Did:** `packaging/arch/PKGBUILD` repackages the release `.deb`; the same binary passed the smoke test on Arch (native Wayland). Update steps in `DEV.md`.
+**Needs next:** User installs it with `pacman -U` and opens it from the launcher; then push/merge `feat/arch-package`.
+
 ### 2026-12-24 — Cut v0.1.4
 **User asked:** Release it.
 **Did:** Bumped `0.1.3`→`0.1.4`; tag after the `check` workflow passes on `main`.

@@ -35,3 +35,7 @@ Both can run at the same time. A locally built *release* binary uses the install
 ## Disk use
 
 `target/` grows to a few GB. The dev profile in `Cargo.toml` leaves out dependency debug info, `dev-maintenance` removes a `target/` unused for 30 days, and `cargo clean` removes it now. Installers are built by CI; run `scripts/preflight.sh` only when checking a release locally.
+
+## Installed app on Arch
+
+The daily-use app is a pacman package made from the release `.deb` (`packaging/arch/PKGBUILD`): native Wayland and the system WebKitGTK, unlike the AppImage, which ran through XWayland. For a new release, in `packaging/arch`: set `pkgver`, run `updpkgsums`, then `makepkg -si`. Remove with `sudo pacman -R inpost`; data stays in `~/.local/share/com.inpost.desktop`.

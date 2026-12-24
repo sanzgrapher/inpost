@@ -31,3 +31,7 @@ src-tauri/target
 *.njsproj
 *.sln
 *.sw?
+
+# makepkg output
+packaging/arch/*
+!packaging/arch/PKGBUILD

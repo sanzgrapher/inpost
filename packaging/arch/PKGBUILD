@@ -1,0 +1,17 @@
+# Repackages the release .deb for Arch. New version: set pkgver, run updpkgsums, then makepkg.
+pkgname=inpost
+pkgver=0.1.4
+pkgrel=1
+pkgdesc="Local-first API client"
+arch=(x86_64)
+url="https://github.com/sanzgrapher/inpost"
+license=(MIT)
+depends=(webkit2gtk-4.1 gtk3 hicolor-icon-theme)
+optdepends=('nodejs: MCP server for AI agents' 'xdg-desktop-portal: file picker')
+options=(!strip !debug)
+source=("$url/releases/download/v$pkgver/Inpost_${pkgver}_amd64.deb")
+sha256sums=('0d584f391009f2b137331204d9ccc3e59fbf6f5faba070b80fecfb52463b4049')
+
+package() {
+  tar -xf data.tar.* -C "$pkgdir"
+}
