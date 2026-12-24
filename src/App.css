@@ -2539,9 +2539,13 @@ body.sash-dragging .sidebar {
   padding: 0 12px;
   border-bottom: 1px solid var(--border);
   background: #fafafa;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 
 .section-tabs button {
+  flex: 0 0 auto;
+  white-space: nowrap;
   position: relative;
   padding: 10px 12px;
   color: var(--muted);
@@ -4557,12 +4561,18 @@ body.sash-dragging .sidebar {
 
 .response-top {
   display: flex;
+  /* Narrow pane: status and buttons go under the tabs instead of being cut off. */
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 0 12px;
   border-bottom: 1px solid var(--border);
   background: #fafafa;
   padding-right: 8px;
+}
+
+.response-top .section-tabs {
+  border-bottom: none;
 }
 
 .response-actions {
@@ -4570,6 +4580,8 @@ body.sash-dragging .sidebar {
   align-items: center;
   gap: 10px;
   min-width: 0;
+  min-height: 32px;
+  margin-left: auto;
 }
 
 .req-history-wrap {
