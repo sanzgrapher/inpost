@@ -63,18 +63,21 @@ The apps are not code-signed yet, so Windows and macOS warn you the first time. 
 
 ## Connect your AI agent
 
-You need [Node.js](https://nodejs.org) installed. Open Inpost once, then go to **Settings → MCP** and copy the ready-made config into your agent. It looks like this:
+You need [Node.js](https://nodejs.org) installed. Open Inpost, then paste this into your coding agent:
 
-```json
-{
-  "mcpServers": {
-    "inpost": {
-      "command": "node",
-      "args": ["/full/path/to/com.inpost.desktop/mcp/stdio.mjs"]
-    }
-  }
-}
+```text
+Fetch and follow the instructions to set me up for Inpost from https://raw.githubusercontent.com/sanzgrapher/inpost/main/docs/agent-setup.md
 ```
+
+The agent follows [the guide](docs/agent-setup.md) and connects itself. The same prompt is under **Settings → AI agents**.
+
+To do it by hand, open **Set it up yourself** there and pick your agent: Claude Code, Codex, Grok Build, Gemini CLI, OpenCode, Cursor or another MCP client. For Claude Code the command looks like this:
+
+```bash
+claude mcp add --scope user inpost -- node "/full/path/to/com.inpost.desktop/mcp/stdio.mjs"
+```
+
+The page shows when an agent last used Inpost.
 
 Then ask for what you need:
 

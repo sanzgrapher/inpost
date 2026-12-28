@@ -6,7 +6,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { Search, X } from "lucide-react";
+import { Folder, Library, Search, X } from "lucide-react";
 import {
   effectiveScope,
   filterIndex,
@@ -21,11 +21,11 @@ import {
   type SearchScope,
 } from "./searchQuery";
 import { methodClass, methodLabel } from "./methodStyle";
+import { IconButton, Kbd } from "./ui";
 
 export type { IndexItem };
 
-const I = { size: 14, strokeWidth: 1.75 } as const;
-const Ism = { size: 12, strokeWidth: 1.75 } as const;
+const Ism = { size: 14, strokeWidth: 1.75 } as const;
 const HISTORY_CAP = 60;
 
 type Props = {
@@ -155,7 +155,7 @@ export function GlobalSearch({
       ref={rootRef}
     >
       <div className={`global-search ${open ? "focused" : ""}`}>
-        <Search className="global-search-icon" {...I} aria-hidden />
+        <Search className="global-search-icon" {...Ism} aria-hidden />
         <div className="global-search-chips">
           {chips.map((c) => (
             <button
@@ -179,7 +179,7 @@ export function GlobalSearch({
           placeholder={
             chips.length
               ? "Filter requests…"
-              : "Search requests…  in:  folder:  from:"
+              : "Search requests in every collection"
           }
           value={scope.text}
           onChange={(e) => {
@@ -230,15 +230,12 @@ export function GlobalSearch({
             }
           }}
         />
-        {(query.trim() || chips.length > 0) && (
-          <button
-            type="button"
-            className="global-search-clear"
-            aria-label="Clear search"
-            onClick={() => commitQuery("")}
-          >
+        {query.trim() || chips.length > 0 ? (
+          <IconButton label="Clear search" onClick={() => commitQuery("")}>
             <X {...Ism} />
-          </button>
+          </IconButton>
+        ) : (
+          !open && <Kbd keys={["Ctrl", "K"]} />
         )}
       </div>
 
@@ -247,8 +244,8 @@ export function GlobalSearch({
           {loading && <div className="search-palette-hint">Indexing…</div>}
           {!loading && total === 0 && (
             <div className="search-palette-hint">
-              No matches. Try <code>in:Default</code> then space,{" "}
-              <code>folder:Auth</code>, or <code>from:Personal</code>
+              No matches. Narrow a search with <code>in:</code> collection, <code>folder:</code> or{" "}
+              <code>from:</code> workspace.
             </div>
           )}
           {!loading && suggestions.length > 0 && (
@@ -277,8 +274,8 @@ export function GlobalSearch({
                     </span>
                     <span className="search-hit-path">
                       {s.key === trail?.key
-                        ? "Enter or Tab to scope"
-                        : `Not a ${trail?.key} — scope by ${s.key} instead`}
+                        ? "Enter or Tab to search only here"
+                        : `Not a ${trail?.key}. Search in ${s.key} instead`}
                     </span>
                   </span>
                 </button>
@@ -306,8 +303,8 @@ export function GlobalSearch({
                           {methodLabel(item.method || "GET")}
                         </span>
                       ) : (
-                        <span className="search-kind">
-                          {item.kind === "folder" ? "DIR" : "COL"}
+                        <span className="search-kind" aria-hidden>
+                          {item.kind === "folder" ? <Folder {...Ism} /> : <Library {...Ism} />}
                         </span>
                       )}
                       <span className="search-hit-main">
@@ -317,7 +314,7 @@ export function GlobalSearch({
                         <span className="search-hit-path">
                           {[item.workspaceName, item.collectionName, ...item.path]
                             .filter(Boolean)
-                            .join(" › ")}
+                            .join(" / ")}
                           {item.url ? ` · ${item.url}` : ""}
                         </span>
                       </span>
@@ -328,13 +325,15 @@ export function GlobalSearch({
             ))}
           <div className="search-palette-foot">
             <span>
-              <kbd>↑↓</kbd> navigate{" "}
-              {suggestions.length > 0 && (
-                <>
-                  <kbd>tab</kbd> scope{" "}
-                </>
-              )}
-              <kbd>↵</kbd> open <kbd>esc</kbd> close
+              <Kbd keys={["↑", "↓"]} /> move
+            </span>
+            {suggestions.length > 0 && (
+              <span>
+                <Kbd keys={["Tab"]} /> narrow
+              </span>
+            )}
+            <span>
+              <Kbd keys={["Enter"]} /> open
             </span>
             <span className="search-palette-scopes">
               <code>in:</code> <code>folder:</code> <code>from:</code>

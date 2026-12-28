@@ -6,7 +6,7 @@ import { substituteInPairsJson, substituteVars } from "./envVar";
 import { methodClass } from "./methodStyle";
 import { PairTable, type Pair } from "./PairTable";
 import { RequestChrome } from "./RequestChrome";
-import { ResponseBody } from "./ResponseBody";
+import { ResponseBody, ResponseMeta } from "./ResponseBody";
 import {
   AUTH_TYPE_OPTIONS,
   BODY_TYPE_OPTIONS,
@@ -15,7 +15,7 @@ import {
   type AuthType,
   type BodyType,
 } from "./reqMeta";
-import { Button, Select } from "./ui";
+import { Button, Segmented, Select, Tabs } from "./ui";
 
 export type HistoryEntryView = {
   id: string;
@@ -69,7 +69,7 @@ const paneByEntry = new Map<string, { req: ReqTab; res: ResTab }>();
 
 const noop = () => {};
 const noopAsync = async () => {};
-const Ism = { size: 12, strokeWidth: 1.75 } as const;
+const Ism = { size: 14, strokeWidth: 1.75 } as const;
 
 function parseSnapshot(raw: string | null | undefined): HistoryRequestSnapshot | null {
   if (!raw?.trim()) return null;
@@ -142,6 +142,8 @@ function queryFromUrl(url: string): Pair[] {
     });
   return query.length ? query : [{ key: "", value: "", enabled: true }];
 }
+
+const DOT = <span className="ui-dot" />;
 
 function filledCount(pairs: Pair[]) {
   return pairs.filter((p) => p.key || p.value).length;
@@ -304,9 +306,8 @@ export function HistoryDetail({
       />
 
       {!snap && (
-        <p className="history-detail-hint banner">
-          Request details weren’t saved for this run. New sends record a full
-          snapshot.
+        <p className="pane-warn">
+          Request details weren’t saved for this run. New sends keep the full request.
         </p>
       )}
 
@@ -318,38 +319,18 @@ export function HistoryDetail({
         }}
       >
         <div className="request-pane">
-          <div className="section-tabs">
-            {(
-              [
-                ["overview", "Overview"],
-                ["params", "Params"],
-                [
-                  "headers",
-                  `Headers${headerCount ? ` (${headerCount})` : ""}`,
-                ],
-                ["body", "Body"],
-                ["auth", "Auth"],
-              ] as [ReqTab, string][]
-            ).map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                className={reqTab === id ? "active" : ""}
-                onClick={() => setReqTab(id)}
-              >
-                {label}
-                {id === "overview" && description.trim() ? (
-                  <span className="dot" />
-                ) : null}
-                {id === "body" && bodyHasContent ? (
-                  <span className="dot" />
-                ) : null}
-                {id === "auth" && authType !== "none" ? (
-                  <span className="dot" />
-                ) : null}
-              </button>
-            ))}
-          </div>
+          <Tabs
+            label="Request"
+            value={reqTab}
+            onChange={setReqTab}
+            items={[
+              { id: "params", label: "Params", note: filledCount(queryPairs) },
+              { id: "headers", label: "Headers", note: headerCount },
+              { id: "body", label: "Body", note: bodyHasContent && DOT },
+              { id: "auth", label: "Auth", note: authType !== "none" && DOT },
+              { id: "overview", label: "Docs", note: description.trim() && DOT },
+            ]}
+          />
 
           <div className="section-body">
             {reqTab === "overview" && (
@@ -384,7 +365,7 @@ export function HistoryDetail({
                 </div>
                 {filledCount(pathPairs) > 0 && (
                   <div className="params-block">
-                    <div className="params-label">Path variables</div>
+                    <h3 className="pane-title">Path variables</h3>
                     <PairTable
                       pairs={pathPairs}
                       onChange={noop}
@@ -406,27 +387,16 @@ export function HistoryDetail({
             )}
             {reqTab === "body" && (
               <div className="body-pane">
-                <div
-                  className="body-type-bar"
-                  role="radiogroup"
-                  aria-label="Body type"
-                >
-                  {BODY_TYPE_OPTIONS.map((opt) => (
-                    <label key={opt.id} className="body-type-opt">
-                      <input
-                        type="radio"
-                        name="history-body-type"
-                        checked={bodyType === opt.id}
-                        disabled
-                        onChange={noop}
-                      />
-                      {opt.label}
-                    </label>
-                  ))}
-                </div>
+                <Segmented
+                  label="Body type"
+                  value={bodyType}
+                  options={BODY_TYPE_OPTIONS}
+                  onChange={noop}
+                  disabled
+                />
                 {bodyType === "none" && (
                   <div className="body-empty muted">
-                    This request does not have a body
+                    No body was sent with this request.
                   </div>
                 )}
                 {(bodyType === "json" || bodyType === "text") && (
@@ -451,7 +421,7 @@ export function HistoryDetail({
             {reqTab === "auth" && (
               <div className="auth-pane">
                 <div className="auth-row">
-                  <label className="auth-label">Authorization type</label>
+                  <span className="ui-label">Type</span>
                   <Select
                     className="auth-type-select"
                     value={authType}
@@ -464,12 +434,7 @@ export function HistoryDetail({
                   />
                 </div>
                 {authType === "none" && (
-                  <div className="auth-empty">
-                    <p>No authorization type selected for this request</p>
-                    <p className="muted">
-                      Select an authorization type above
-                    </p>
-                  </div>
+                  <p className="pane-hint">This request was sent without authorization.</p>
                 )}
                 {authType === "bearer" && (
                   <div className="auth-fields">
@@ -515,14 +480,16 @@ export function HistoryDetail({
                     </label>
                     <label>
                       Add to
-                      <select
-                        className="ui-input"
+                      <Select
+                        label="Add to"
                         value={auth.in ?? "header"}
+                        options={[
+                          { id: "header", label: "Header" },
+                          { id: "query", label: "Query param" },
+                        ]}
+                        onChange={noop}
                         disabled
-                      >
-                        <option value="header">Header</option>
-                        <option value="query">Query param</option>
-                      </select>
+                      />
                     </label>
                   </div>
                 )}
@@ -534,55 +501,30 @@ export function HistoryDetail({
         <div className="response-pane">
           {entry.error ? (
             <>
-              <div className="response-top">
-                <div className="section-tabs">
-                  <button type="button" className="active">
-                    Body
-                  </button>
-                </div>
-                <div className="response-actions">
-                  <div className="meta">
-                    <span className="status bad">Error</span>
-                  </div>
-                </div>
-              </div>
-              <div className="error-panel history-detail-error">
-                <h3>Request error — no response received</h3>
+              <div className="error-panel">
+                <h3>No response received</h3>
                 <pre>{entry.error}</pre>
               </div>
             </>
           ) : (
             <>
               <div className="response-top">
-                <div className="section-tabs">
-                  <button
-                    type="button"
-                    className={resTab === "body" ? "active" : ""}
-                    onClick={() => setResTab("body")}
-                  >
-                    Body
-                  </button>
-                  <button
-                    type="button"
-                    className={resTab === "headers" ? "active" : ""}
-                    onClick={() => setResTab("headers")}
-                  >
-                    Headers
-                    {resHeaders.length ? ` (${resHeaders.length})` : ""}
-                  </button>
-                </div>
+                <Tabs
+                  label="Response"
+                  value={resTab}
+                  onChange={setResTab}
+                  items={[
+                    { id: "body", label: "Body" },
+                    { id: "headers", label: "Headers", note: resHeaders.length },
+                  ]}
+                />
                 <div className="response-actions">
-                  <div className="meta">
-                    <span
-                      className={`status ${(entry.status ?? 0) < 400 ? "ok" : "bad"}`}
-                    >
-                      {entry.status} {entry.statusText}
-                    </span>
-                    {entry.elapsedMs != null && (
-                      <span>{entry.elapsedMs} ms</span>
-                    )}
-                    {size && <span>{size}</span>}
-                  </div>
+                  <ResponseMeta
+                    status={entry.status}
+                    statusText={entry.statusText}
+                    elapsedMs={entry.elapsedMs}
+                    size={size}
+                  />
                 </div>
               </div>
               {resTab === "headers" && (

@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef } from "react";
 import CodeMirror from "@uiw/react-codemirror";
 import { javascript } from "@codemirror/lang-javascript";
 import { json } from "@codemirror/lang-json";
+import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
+import { tags as t } from "@lezer/highlight";
 import {
   SearchQuery,
   closeSearchPanel,
@@ -206,6 +208,45 @@ function createFindPanel(view: EditorView): Panel {
   };
 }
 
+/** Colors are CSS variables, so the editor follows the app theme without a rebuild. */
+const themeExt: Extension[] = [
+  EditorView.theme({
+    "&": { backgroundColor: "var(--surface)", color: "var(--text)" },
+    ".cm-content": { caretColor: "var(--text)", padding: "8px 0" },
+    ".cm-cursor": { borderLeftColor: "var(--text)" },
+    ".cm-gutters": {
+      backgroundColor: "var(--surface)",
+      color: "var(--faint)",
+      border: "none",
+    },
+    ".cm-activeLine": { backgroundColor: "var(--hover)" },
+    ".cm-activeLineGutter": { backgroundColor: "transparent", color: "var(--text)" },
+    "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground":
+      { backgroundColor: "color-mix(in srgb, var(--accent) 24%, transparent)" },
+    ".cm-selectionMatch": { backgroundColor: "var(--pressed)" },
+    "&.cm-focused .cm-matchingBracket": {
+      backgroundColor: "var(--pressed)",
+      outline: "1px solid var(--border-strong)",
+    },
+    ".cm-foldPlaceholder": {
+      backgroundColor: "var(--bg)",
+      borderColor: "var(--border)",
+      color: "var(--muted)",
+    },
+    ".cm-placeholder": { color: "var(--faint)" },
+  }),
+  syntaxHighlighting(
+    HighlightStyle.define([
+      { tag: [t.propertyName, t.definition(t.variableName)], color: "var(--accent)" },
+      { tag: [t.string, t.regexp], color: "var(--string)" },
+      { tag: [t.number, t.bool, t.null], color: "var(--number)" },
+      { tag: [t.keyword, t.operatorKeyword], color: "var(--patch)" },
+      { tag: t.comment, color: "var(--faint)", fontStyle: "italic" },
+      { tag: t.invalid, color: "var(--bad)" },
+    ]),
+  ),
+];
+
 /** Find panel + Ctrl/Cmd+F (stops webview page-find when focus is in CM). */
 const findExt: Extension[] = [
   search({ top: true, createPanel: createFindPanel }),
@@ -398,6 +439,7 @@ export function CodeEditor({
 
   const extensions = useMemo(() => {
     const exts: Extension[] = [
+      ...themeExt,
       ...findExt,
       ...(language === "json" ? [json()] : language === "javascript" ? [javascript()] : []),
       EditorView.lineWrapping,
@@ -434,7 +476,7 @@ export function CodeEditor({
         className={`code-editor ${className ?? ""}`}
         value={value}
         height="100%"
-        theme="light"
+        theme="none"
         basicSetup={{
           lineNumbers: true,
           foldGutter: true,

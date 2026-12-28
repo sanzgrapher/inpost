@@ -201,6 +201,25 @@ export function syncSelectedVars(
   return out;
 }
 
+/** Unsaved edits, plus whatever changed in the saved vars since the edits began. */
+export function keepEdits(
+  draft: EnvPair[],
+  before: Record<string, string>,
+  after: Record<string, string>,
+): EnvPair[] {
+  const out = draft.filter((p) => {
+    const k = p.key.trim();
+    return !(k in before) || k in after;
+  });
+  for (const [key, value] of Object.entries(after)) {
+    if (before[key] === value) continue;
+    const i = out.findIndex((p) => p.key.trim() === key);
+    if (i >= 0) out[i] = { ...out[i], value };
+    else out.push({ key, value, enabled: true });
+  }
+  return out;
+}
+
 /** Keys present in source with a non-empty name. */
 export function sourceKeys(source: EnvPair[]): string[] {
   const seen = new Set<string>();
@@ -256,6 +275,15 @@ if (typeof process !== "undefined" && process.argv[1]?.includes("envSync")) {
   console.assert(
     sourceKeys(src).join(",") === "baseUrl,token",
     "source keys",
+  );
+  const kept = keepEdits(
+    [{ key: "token", value: "typed" }, { key: "new", value: "1" }, { key: "gone", value: "x" }],
+    { token: "abc", id: "1", gone: "x" },
+    { token: "abc", id: "2" },
+  );
+  console.assert(
+    kept.map((p) => `${p.key}=${p.value}`).join() === "token=typed,new=1,id=2",
+    "keeps typed values, takes saved changes: " + JSON.stringify(kept),
   );
   console.assert(uniqueEnvName("Local", ["Local"]) === "Local 2", "unique 2");
   console.assert(

@@ -180,12 +180,21 @@ fn delete_environment(
     state.delete_environment(&id)
 }
 
+/// Blocking work on the blocking pool, so the window keeps painting. `command(async)` is not
+/// enough: the blocking HTTP client panics when it runs on an async worker.
+async fn off_main<T: Send + 'static>(
+    work: impl FnOnce() -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(work).await.map_err(|e| e.to_string())?
+}
+
 #[tauri::command]
-fn send_request(
+async fn send_request(
     state: tauri::State<'_, Arc<Db>>,
     request_id: String,
 ) -> Result<bridge::SendOutcome, String> {
-    bridge::send_request(&state, &request_id)
+    let db = state.inner().clone();
+    off_main(move || bridge::send_request(&db, &request_id)).await
 }
 
 /// What closing the window does right now, not just the saved choice (the tray can be unavailable).
@@ -286,21 +295,23 @@ fn parse_curl(command: String) -> Result<inpost_core::curl::CurlImport, String> 
 }
 
 #[tauri::command]
-fn run_folder(
+async fn run_folder(
     state: tauri::State<'_, Arc<Db>>,
     folder_id: String,
     environment_id: Option<String>,
 ) -> Result<bridge::RunSequenceResult, String> {
-    bridge::run_folder(&state, &folder_id, environment_id.as_deref())
+    let db = state.inner().clone();
+    off_main(move || bridge::run_folder(&db, &folder_id, environment_id.as_deref())).await
 }
 
 #[tauri::command]
-fn run_collection(
+async fn run_collection(
     state: tauri::State<'_, Arc<Db>>,
     collection_id: String,
     environment_id: Option<String>,
 ) -> Result<bridge::RunSequenceResult, String> {
-    bridge::run_collection(&state, &collection_id, environment_id.as_deref())
+    let db = state.inner().clone();
+    off_main(move || bridge::run_collection(&db, &collection_id, environment_id.as_deref())).await
 }
 
 #[derive(serde::Serialize)]

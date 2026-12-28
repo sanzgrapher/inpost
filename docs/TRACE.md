@@ -2,7 +2,7 @@
 
 **Purpose:** Living log so any new chat stays on track. Agents **read this first**, then **append** after each user request they work on.
 
-**Last updated:** 2026-12-28 (request scripts, #24)
+**Last updated:** 2026-12-28 (interface revamp on `ui-revamp`)
 
 ---
 
@@ -11,6 +11,7 @@
 |---|---|
 | **Phase** | Phase 0 ✅ · Phase 1 MCP ✅ · Phase 2 ✅ · Local workspaces ✅ · Settings tab ✅ · Release pipeline ✅ |
 | **Next up** | Phase 3 sync-engine spike (PowerSync vs ElectricSQL) |
+| **UI revamp** | On branch `ui-revamp`, not merged or released. Colors, type and spacing live in `src/theme.css`; shared controls in `src/ui.tsx` |
 | **Auto-update** | **A (notify-only)** ✅ — GitHub latest release check + toast / Settings Download. Full in-app install (B) still backlog |
 | **Release** | **v0.1.5** (keep running in the tray, one running copy, clearer MCP error) |
 | **OpenAPI MCP** | `import_openapi` / `export_openapi`: `summary` = request name; `tags` = folders (3.2 `parent` when nested) |
@@ -22,7 +23,7 @@
 | **Run** | `npm run build:mcp && npm run tauri dev` (or `npm run tauri dev` which runs build:mcp first) |
 | **Check** | `npm run check` → `cargo test -p inpost-core` + `src/searchQuery.ts` / `src/shortcuts.ts` / `src/workspaceSession.ts` / `src/envVar.ts` / `src/envSync.ts` / `src/reqMeta.ts` / `src/tabClose.ts` self-checks |
 | **Dev MCP** | `inpost-dev` → `~/.local/share/com.inpost.desktop.dev/mcp/stdio.mjs`; installed app = `inpost` (see AGENTS.md) |
-| **MCP config** | Keep app open; point Cursor at `~/.local/share/com.inpost.desktop/mcp/stdio.mjs` (Linux) / `%APPDATA%\com.inpost.desktop\mcp\stdio.mjs` (Windows) — or copy from **Settings → MCP** |
+| **MCP config** | Keep app open; point Cursor at `~/.local/share/com.inpost.desktop/mcp/stdio.mjs` (Linux) / `%APPDATA%\com.inpost.desktop\mcp\stdio.mjs` (Windows) — or copy from **Settings → AI agents** |
 
 ### Key docs
 - [PRD.md](./PRD.md) — product scope & phases  
@@ -75,6 +76,24 @@ Not filed: Timeline / Debug tabs, OAuth 1 / JWT, roles and presence (after sync,
 ---
 
 ## Trace log (newest first)
+
+### 2026-12-28 — Connect your agent page (`ui-revamp`)
+**User asked:** A clearer way to connect Claude Code, Grok Build, Codex and other agents; minimal, with details only for advanced users, and shown at first launch.
+**Did:** Settings → MCP is now **AI agents**: a one-line prompt with a copy button and agent logos (`src/AgentIcon.tsx`) has the agent follow `docs/agent-setup.md` (the pattern Cloudflare and Mintlify use), and a line shows when an agent last called. Commands per agent (`AGENTS` in `src/AgentConnect.tsx`), address, log and guide sit in a closed "Set it up yourself". `Welcome` shows the same prompt once, when no workspace was ever saved, with "Skip for now". README updated.
+**Checked:** `mcp add` run for Claude Code, Codex, Grok Build and OpenCode in throwaway homes, also with a space in the path. Gemini CLI follows its docs only (not installed here). The prompt has not been run by an agent end to end; its guide URL is live once this is on `main`.
+**Needs next:** Review and merge PR #26.
+
+### 2026-12-28 — Click feedback (`ui-revamp`)
+**User asked:** Refresh feels like nothing happened when clicked; make the whole app respond.
+**Did:** One pressed effect for all buttons, tabs and list rows (`theme.css`). `useFeedback` in `src/ui.tsx`: Refresh spins, then shows a tick; request and environment Save show "Saved", also for Ctrl+S. Failures of these three now show an error instead of nothing.
+**Needs next:** Review and merge PR #26.
+
+### 2026-12-28 — Interface revamp (`ui-revamp`)
+**User asked:** Rework the whole interface (type, sizing, consistency, navigation) with the same features, and no generic AI look.
+**Did:** `src/theme.css` tokens for light and dark, bundled IBM Plex (no Google Fonts request, #6). Shared tabs, menus, selects, switches, dialogs and toasts in `src/ui.tsx`, usable from the keyboard. Labeled rail with Settings, environment picker in the title bar, method + URL + Send as one bar. **Extract is now "Save values" under Tests** (`extractorsJson` unchanged); Overview is now Docs. The response history popover is gone; the History tab stays. Settings has Theme: System / Light / Dark.
+**Behavior fixes:** the window stays usable while a request runs, a late response stays with its own request, and unsaved environment edits survive a send (`keepEdits` in `src/envSync.ts`). Blocking sends must use `spawn_blocking` (`off_main` in `lib.rs`); `command(async)` alone panics in the HTTP client.
+**Checked:** all shortcuts, keyboard use, text contrast in both themes (mocked backend in Chrome); send, chained send, script error, run collection and import in the real Linux app on a copy of the dev data.
+**Needs next:** User review, then merge. README images still show the old look; replace them with the release that ships this. Not checked: Windows, macOS.
 
 ### 2026-12-28 — Request scripts (#24)
 **User asked:** Add scripts next to Extract; verify in Inpost dev.

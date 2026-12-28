@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { MoreHorizontal, Plus, X } from "lucide-react";
 import { VarField, type EnvVarHoverProps } from "./EnvVarHover";
-import { Button, SuggestInput } from "./ui";
+import { Button, IconButton, SuggestInput } from "./ui";
 
-const Ism = { size: 12, strokeWidth: 1.75 } as const;
+const Ism = { size: 14, strokeWidth: 1.75 } as const;
 
 export type Pair = {
   key: string;
@@ -18,6 +18,7 @@ export function PairTable({
   pairs,
   onChange,
   keyLabel = "Key",
+  valueLabel = "Value",
   filter = "",
   keySuggestions,
   lockKeys = false,
@@ -29,6 +30,7 @@ export function PairTable({
   pairs: Pair[];
   onChange: (next: Pair[]) => void;
   keyLabel?: string;
+  valueLabel?: string;
   /** Display filter only — edits still target full list indices. */
   filter?: string;
   keySuggestions?: string[];
@@ -112,15 +114,18 @@ export function PairTable({
     <div className={`kv-table${tools && !readOnly ? " has-tools" : ""}`}>
       {tools && !readOnly && (
         <div className="kv-toolbar" ref={toolsRef}>
-          <button
-            type="button"
-            className="kv-more"
-            aria-label="Table options"
+          {!lockKeys && (
+            <Button size="sm" variant="ghost" onClick={openBulk}>
+              Edit as text
+            </Button>
+          )}
+          <IconButton
+            label="Table options"
             aria-expanded={menuOpen}
             onClick={() => setMenuOpen((v) => !v)}
           >
             <MoreHorizontal {...Ism} />
-          </button>
+          </IconButton>
           {menuOpen && (
             <div className="kv-tools-menu">
               <label>
@@ -129,36 +134,26 @@ export function PairTable({
                   checked={showDescription}
                   onChange={(e) => setShowDescription(e.target.checked)}
                 />
-                Description
+                Show descriptions
               </label>
             </div>
-          )}
-          {!lockKeys && (
-            <button type="button" className="kv-bulk-btn" onClick={openBulk}>
-              Bulk edit
-            </button>
           )}
         </div>
       )}
       <div className={`kv-head${showDescription ? " has-description" : ""}`}>
         <span />
         <span>{keyLabel}</span>
-        <span>Value</span>
+        <span>{valueLabel}</span>
         {showDescription && <span>Description</span>}
         <span />
       </div>
       {bulkOpen && !readOnly && (
         <div className="kv-bulk">
           <div className="kv-bulk-head">
-            <span>Bulk edit as key:value pairs</span>
-            <button
-              type="button"
-              className="icon-btn"
-              aria-label="Close bulk edit"
-              onClick={() => setBulkOpen(false)}
-            >
+            <span>One key:value pair per line</span>
+            <IconButton label="Close" onClick={() => setBulkOpen(false)}>
               <X {...Ism} />
-            </button>
+            </IconButton>
           </div>
           <textarea
             value={bulkDraft}
@@ -216,7 +211,7 @@ export function PairTable({
             {envHover && !readOnly ? (
               <VarField
                 value={p.value}
-                placeholder="Value"
+                placeholder={valueLabel}
                 env={envHover.env}
                 envPairs={envHover.envPairs}
                 globalPairs={envHover.globalPairs}
@@ -226,7 +221,7 @@ export function PairTable({
               />
             ) : (
               <input
-                placeholder="Value"
+                placeholder={valueLabel}
                 value={p.value}
                 readOnly={readOnly}
                 onChange={(e) => update(i, { value: e.target.value })}
@@ -241,14 +236,9 @@ export function PairTable({
               />
             )}
             {!frozen ? (
-              <button
-                type="button"
-                className="icon-btn"
-                onClick={() => remove(i)}
-                aria-label="Remove"
-              >
+              <IconButton label="Remove" onClick={() => remove(i)}>
                 <X {...Ism} />
-              </button>
+              </IconButton>
             ) : (
               <span />
             )}
@@ -261,15 +251,15 @@ export function PairTable({
           <div className="kv-empty muted">No path variables in URL</div>
         )
       ) : (
-        <button
-          type="button"
-          className="link-btn"
+        <Button
+          size="sm"
+          variant="ghost"
           onClick={() =>
             onChange([...pairs, { key: "", value: "", enabled: true }])
           }
         >
-          <Plus {...Ism} /> Add more
-        </button>
+          <Plus {...Ism} /> Add row
+        </Button>
       )}
     </div>
   );

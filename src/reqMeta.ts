@@ -4,11 +4,11 @@ export type BodyType = "none" | "json" | "text" | "urlencoded" | "multipart";
 export type AuthType = "inherit" | "none" | "bearer" | "basic" | "apikey";
 
 export const BODY_TYPE_OPTIONS: { id: BodyType; label: string }[] = [
-  { id: "none", label: "none" },
+  { id: "none", label: "None" },
   { id: "json", label: "JSON" },
   { id: "text", label: "Text" },
-  { id: "urlencoded", label: "x-www-form-urlencoded" },
-  { id: "multipart", label: "multipart/form-data" },
+  { id: "urlencoded", label: "Form URL-encoded" },
+  { id: "multipart", label: "Multipart form" },
 ];
 
 export const AUTH_TYPE_OPTIONS: { id: AuthType; label: string }[] = [

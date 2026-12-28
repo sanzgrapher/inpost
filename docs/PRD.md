@@ -252,7 +252,7 @@ Sync: PowerSync, ElectricSQL, Zero. Realtime: Supabase Realtime, PartyKit, Ably.
 
 ## Appendix A — Inpost MCP layout
 
-On each launch the app refreshes a stdio bundle under app data; config is copied from **Settings → MCP**. Paths:
+On each launch the app refreshes a stdio bundle under app data; config is copied from **Settings → AI agents**. Paths:
 
 | OS | Path |
 |---|---|

@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { applyMdAction, type MdAction } from "./mdEdit";
+import { Button, IconButton, Segmented } from "./ui";
 
 // html:false — user/agent markdown never injects raw HTML into the webview.
 const md = new MarkdownIt({ html: false, linkify: true });
@@ -84,39 +85,26 @@ export function MarkdownEditor({
   return (
     <div className="md-editor">
       <div className="md-editor-bar">
-        <div className="md-editor-modes" role="tablist">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === "write"}
-            className={mode === "write" ? "active" : ""}
-            onClick={() => setMode("write")}
-          >
-            Write
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === "preview"}
-            className={mode === "preview" ? "active" : ""}
-            onClick={() => setMode("preview")}
-          >
-            Preview
-          </button>
-        </div>
+        <Segmented
+          label="Editor mode"
+          value={mode}
+          options={[
+            { id: "write", label: "Write" },
+            { id: "preview", label: "Preview" },
+          ]}
+          onChange={setMode}
+        />
         {mode === "write" && (
           <div className="md-editor-tools">
             {TOOLBAR.map(({ action, tip, icon }) => (
-              <button
+              <IconButton
                 key={action}
-                type="button"
-                data-tip={tip}
-                aria-label={tip}
+                label={tip}
                 onMouseDown={(e) => e.preventDefault() /* keep selection */}
                 onClick={() => run(action)}
               >
                 {icon}
-              </button>
+              </IconButton>
             ))}
           </div>
         )}
@@ -192,24 +180,13 @@ export function DocArticle({
           <div className="doc-actions">
             {actions}
             {!readOnly && (
-              <button
-                type="button"
-                className="doc-edit-btn"
-                onClick={() => setEditing((v) => !v)}
-              >
-                {editing ? (
-                  "Done"
-                ) : (
-                  <>
-                    <Pencil {...I} /> Edit
-                  </>
-                )}
-              </button>
+              <Button size="sm" onClick={() => setEditing((v) => !v)}>
+                {editing ? "Done" : "Edit"}
+              </Button>
             )}
           </div>
         </div>
         {meta}
-        <div className="doc-section-label">Description</div>
         {!readOnly && editing ? (
           <MarkdownEditor
             value={value}
@@ -220,9 +197,7 @@ export function DocArticle({
         ) : value.trim() ? (
           <Markdown source={value} />
         ) : readOnly ? (
-          <div className="doc-empty" style={{ cursor: "default" }}>
-            {emptyHint}
-          </div>
+          <p className="muted">{emptyHint}</p>
         ) : (
           <button
             type="button"

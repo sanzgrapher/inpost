@@ -1,20 +1,15 @@
 import {
   useEffect,
-  useId,
   useRef,
   useState,
   type MutableRefObject,
   type RefObject,
 } from "react";
-import { createPortal } from "react-dom";
-import { Braces, Pencil } from "lucide-react";
 import { pairsToMap, resolveVar, tokenizeUrl } from "./envVar";
-import { Button } from "./ui";
+import { EnvVarPop, useEnvVarHover } from "./EnvVarHover";
 
 type EnvInfo = { id: string; name: string };
 type Pair = { key: string; value: string; enabled?: boolean };
-
-const Ism = { size: 12, strokeWidth: 1.75 } as const;
 
 type Props = {
   value: string;
@@ -37,11 +32,6 @@ type Props = {
   onPasteText?: (text: string) => boolean;
 };
 
-type HoverState = {
-  name: string;
-  rect: DOMRect;
-};
-
 const HISTORY_CAP = 60;
 
 export function UrlField({
@@ -60,18 +50,11 @@ export function UrlField({
   onOpenEnv,
   onPasteText,
 }: Props) {
-  const uid = useId();
   const wrapRef = useRef<HTMLDivElement>(null);
   const localRef = useRef<HTMLInputElement>(null);
-  const popRef = useRef<HTMLDivElement>(null);
   const [focused, setFocused] = useState(false);
-  const [hover, setHover] = useState<HoverState | null>(null);
-  const [editing, setEditing] = useState(false);
-  const [draftValue, setDraftValue] = useState("");
-  const [saving, setSaving] = useState(false);
-  const leaveTimer = useRef<number | null>(null);
-  const editingRef = useRef(false);
-  editingRef.current = editing;
+  const { hover, setHover, editing, setEditing, clearLeave, scheduleClose, openHover } =
+    useEnvVarHover();
   // Controlled value kills browser undo — keep our own (typing + external overrides).
   const undoStack = useRef<string[]>([]);
   const redoStack = useRef<string[]>([]);
@@ -128,85 +111,6 @@ export function UrlField({
       (inputRef as MutableRefObject<HTMLInputElement | null>).current = el;
     }
   }
-
-  function clearLeave() {
-    if (leaveTimer.current != null) {
-      window.clearTimeout(leaveTimer.current);
-      leaveTimer.current = null;
-    }
-  }
-
-  function scheduleClose() {
-    clearLeave();
-    leaveTimer.current = window.setTimeout(() => {
-      if (editingRef.current) return;
-      setHover(null);
-    }, 180);
-  }
-
-  function openHover(name: string, el: HTMLElement) {
-    clearLeave();
-    const rect = el.getBoundingClientRect();
-    setHover((h) => {
-      if (h?.name === name && !editing) return { name, rect };
-      setEditing(false);
-      return { name, rect };
-    });
-  }
-
-  useEffect(() => {
-    if (!hover) return;
-    function onDoc(e: MouseEvent) {
-      const t = e.target as Node;
-      if (popRef.current?.contains(t)) return;
-      if (wrapRef.current?.contains(t)) return;
-      setEditing(false);
-      setHover(null);
-    }
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") {
-        setEditing(false);
-        setHover(null);
-      }
-    }
-    document.addEventListener("mousedown", onDoc);
-    window.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDoc);
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [hover]);
-
-  useEffect(() => () => clearLeave(), []);
-
-  const resolved = hover
-    ? resolveVar(hover.name, activeMap, globalMap)
-    : null;
-
-  async function commitSave() {
-    if (!hover) return;
-    setSaving(true);
-    try {
-      await onSaveVar(hover.name, draftValue);
-      setEditing(false);
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  function startEdit() {
-    if (!hover) return;
-    setDraftValue(resolved?.value ?? "");
-    setEditing(true);
-  }
-
-  const popStyle =
-    hover != null
-      ? {
-          top: hover.rect.bottom + 6,
-          left: Math.min(hover.rect.left, window.innerWidth - 320 - 8),
-        }
-      : undefined;
 
   function renderTokens(interactive: boolean) {
     if (tokens.length === 0) {
@@ -304,131 +208,25 @@ export function UrlField({
         <div className="url-field-hit">{renderTokens(true)}</div>
       )}
 
-      {!readOnly &&
-        hover &&
-        resolved &&
-        createPortal(
-          <div
-            ref={popRef}
-            className="env-var-pop"
-            role="dialog"
-            aria-labelledby={`${uid}-title`}
-            style={popStyle}
-            onMouseEnter={clearLeave}
-            onMouseLeave={scheduleClose}
-          >
-            {!editing ? (
-              <>
-                <div className="env-var-pop-head">
-                  <div className="env-var-pop-env" id={`${uid}-title`}>
-                    <span className="env-var-pop-ico" aria-hidden>
-                      <Braces {...Ism} />
-                    </span>
-                    <span>{env?.name || "No environment"}</span>
-                  </div>
-                  <button
-                    type="button"
-                    className="env-var-pop-edit"
-                    onClick={startEdit}
-                    disabled={!env}
-                    data-tip="Edit variable"
-                  >
-                    <Pencil {...Ism} /> Edit
-                  </button>
-                </div>
-                <dl className="env-var-pop-rows">
-                  <div>
-                    <dt>Name</dt>
-                    <dd>{hover.name}</dd>
-                  </div>
-                  <div>
-                    <dt>Type</dt>
-                    <dd>String</dd>
-                  </div>
-                  <div>
-                    <dt>Current value</dt>
-                    <dd
-                      className={
-                        resolved.source === "missing" ? "missing" : ""
-                      }
-                      data-tip={
-                        resolved.source === "missing" ? undefined : resolved.value
-                      }
-                    >
-                      {resolved.source === "missing"
-                        ? "Not defined"
-                        : resolved.value || "—"}
-                    </dd>
-                  </div>
-                </dl>
-                {env && onOpenEnv && (
-                  <button
-                    type="button"
-                    className="env-var-pop-link"
-                    onClick={() => onOpenEnv(env.id)}
-                  >
-                    Open environment
-                  </button>
-                )}
-              </>
-            ) : (
-              <>
-                <div className="env-var-pop-head">
-                  <div className="env-var-pop-env" id={`${uid}-title`}>
-                    <span className="env-var-pop-ico" aria-hidden>
-                      <Braces {...Ism} />
-                    </span>
-                    <span>Environment</span>
-                  </div>
-                </div>
-                <div className="env-var-pop-form">
-                  <label>
-                    <span>Name</span>
-                    <input className="ui-input" value={hover.name} readOnly />
-                  </label>
-                  <label>
-                    <span>Current value</span>
-                    <input
-                      className="ui-input"
-                      value={draftValue}
-                      autoFocus
-                      placeholder="Enter value"
-                      onChange={(e) => setDraftValue(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          e.preventDefault();
-                          void commitSave();
-                        }
-                      }}
-                    />
-                  </label>
-                  <label>
-                    <span>Type</span>
-                    <input className="ui-input" value="String" readOnly />
-                  </label>
-                </div>
-                <div className="env-var-pop-actions">
-                  <Button
-                    size="sm"
-                    onClick={() => setEditing(false)}
-                    disabled={saving}
-                  >
-                    Cancel
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="primary"
-                    onClick={() => void commitSave()}
-                    disabled={saving || !env}
-                  >
-                    Save
-                  </Button>
-                </div>
-              </>
-            )}
-          </div>,
-          document.body,
-        )}
+      {!readOnly && hover && (
+        <EnvVarPop
+          hover={hover}
+          editing={editing}
+          setEditing={setEditing}
+          clearLeave={clearLeave}
+          scheduleClose={scheduleClose}
+          env={env}
+          envPairs={envPairs}
+          globalPairs={globalPairs}
+          onSaveVar={onSaveVar}
+          onOpenEnv={onOpenEnv}
+          onDismiss={() => {
+            setEditing(false);
+            setHover(null);
+          }}
+          anchorContains={(n) => !!wrapRef.current?.contains(n)}
+        />
+      )}
     </div>
   );
 }

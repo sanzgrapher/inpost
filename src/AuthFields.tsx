@@ -1,3 +1,4 @@
+import { Select } from "./ui";
 import { VarField, type EnvVarHoverProps } from "./EnvVarHover";
 import { parseAuthJson, type AuthType } from "./reqMeta";
 
@@ -82,14 +83,15 @@ export function AuthFields({
         </label>
         <label>
           Add to
-          <select
-            className="ui-input"
+          <Select
+            label="Add to"
             value={f.in ?? "header"}
-            onChange={(e) => patch({ in: e.target.value })}
-          >
-            <option value="header">Header</option>
-            <option value="query">Query param</option>
-          </select>
+            options={[
+              { id: "header", label: "Header" },
+              { id: "query", label: "Query param" },
+            ]}
+            onChange={(id) => patch({ in: id })}
+          />
         </label>
       </div>
     );

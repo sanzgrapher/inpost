@@ -10,7 +10,6 @@ import {
   type MutableRefObject,
 } from "react";
 import { createPortal } from "react-dom";
-import { Braces, Pencil } from "lucide-react";
 import { pairsToMap, resolveVar, tokenizeUrl } from "./envVar";
 import { Button } from "./ui";
 
@@ -26,8 +25,6 @@ export type EnvVarHoverProps = {
 };
 
 type HoverState = { name: string; rect: DOMRect };
-
-const Ism = { size: 12, strokeWidth: 1.75 } as const;
 
 export function useEnvVarHover() {
   const [hover, setHover] = useState<HoverState | null>(null);
@@ -150,7 +147,7 @@ export function EnvVarPop({
 
   const popStyle = {
     top: hover.rect.bottom + 6,
-    left: Math.min(hover.rect.left, window.innerWidth - 380 - 8),
+    left: Math.min(hover.rect.left, window.innerWidth - 320 - 8),
   };
 
   return createPortal(
@@ -163,96 +160,50 @@ export function EnvVarPop({
       onMouseEnter={clearLeave}
       onMouseLeave={scheduleClose}
     >
+      <div className="env-var-pop-head">
+        <strong className="mono" id={`${uid}-title`}>
+          {hover.name}
+        </strong>
+        <span className="muted">
+          {resolved.source === "global" ? "Globals" : env?.name || "No environment"}
+        </span>
+      </div>
       {!editing ? (
         <>
-          <div className="env-var-pop-head">
-            <div className="env-var-pop-env" id={`${uid}-title`}>
-              <span className="env-var-pop-ico" aria-hidden>
-                <Braces {...Ism} />
-              </span>
-              <span>{env?.name || "No environment"}</span>
-            </div>
-            <button
-              type="button"
-              className="env-var-pop-edit"
-              onClick={startEdit}
-              disabled={!env}
-              data-tip="Edit variable"
-            >
-              <Pencil {...Ism} /> Edit
-            </button>
+          <p
+            className={`env-var-pop-value ${resolved.source === "missing" ? "missing" : ""}`}
+          >
+            {resolved.source === "missing" ? "Not defined" : resolved.value || "Empty"}
+          </p>
+          <div className="env-var-pop-actions">
+            {env && onOpenEnv && (
+              <Button size="sm" variant="ghost" onClick={() => onOpenEnv(env.id)}>
+                Open environment
+              </Button>
+            )}
+            <Button size="sm" onClick={startEdit} disabled={!env}>
+              {resolved.source === "missing" ? "Set value" : "Edit"}
+            </Button>
           </div>
-          <dl className="env-var-pop-rows">
-            <div>
-              <dt>Name</dt>
-              <dd>{hover.name}</dd>
-            </div>
-            <div>
-              <dt>Type</dt>
-              <dd>String</dd>
-            </div>
-            <div>
-              <dt>Current value</dt>
-              <dd
-                className={resolved.source === "missing" ? "missing" : ""}
-                data-tip={
-                  resolved.source === "missing" ? undefined : resolved.value
-                }
-              >
-                {resolved.source === "missing"
-                  ? "Not defined"
-                  : resolved.value || "—"}
-              </dd>
-            </div>
-          </dl>
-          {env && onOpenEnv && (
-            <button
-              type="button"
-              className="env-var-pop-link"
-              onClick={() => onOpenEnv(env.id)}
-            >
-              Open environment
-            </button>
-          )}
         </>
       ) : (
         <>
-          <div className="env-var-pop-head">
-            <div className="env-var-pop-env" id={`${uid}-title`}>
-              <span className="env-var-pop-ico" aria-hidden>
-                <Braces {...Ism} />
-              </span>
-              <span>Environment</span>
-            </div>
-          </div>
-          <div className="env-var-pop-form">
-            <label>
-              <span>Name</span>
-              <input className="ui-input" value={hover.name} readOnly />
-            </label>
-            <label>
-              <span>Current value</span>
-              <input
-                className="ui-input"
-                value={draftValue}
-                autoFocus
-                placeholder="Enter value"
-                onChange={(e) => setDraftValue(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    void commitSave();
-                  }
-                }}
-              />
-            </label>
-            <label>
-              <span>Type</span>
-              <input className="ui-input" value="String" readOnly />
-            </label>
-          </div>
+          <input
+            className="ui-input ui-input-sm mono"
+            aria-label={`Value of ${hover.name}`}
+            value={draftValue}
+            autoFocus
+            placeholder="Value"
+            onChange={(e) => setDraftValue(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                void commitSave();
+              }
+            }}
+          />
           <div className="env-var-pop-actions">
-            <Button size="sm" onClick={() => setEditing(false)} disabled={saving}>
+            <Button size="sm" variant="ghost" onClick={() => setEditing(false)} disabled={saving}>
               Cancel
             </Button>
             <Button
