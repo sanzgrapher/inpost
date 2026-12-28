@@ -105,31 +105,31 @@ export function RequestChrome({
       )}
       <div className="url-bar">
         <div className="url-group">
-        <Select
-          className={`method-picker ${methodClass(method)}`}
-          label="Method"
-          value={method}
-          options={methodSelectOptions(method)}
-          onChange={(m) => onMethodChange?.(m)}
-          disabled={methodDisabled}
-        />
-        <UrlField
-          inputRef={urlInputRef}
-          className="url-input"
-          value={url}
-          onChange={(v) => onUrlChange?.(v)}
-          onFocusChange={onUrlFocusChange}
-          historyKey={urlHistoryKey}
-          placeholder="{{baseUrl}}/path"
-          readOnly={urlReadOnly}
-          env={env}
-          envPairs={envPairs}
-          globalPairs={globalPairs}
-          onSaveVar={onSaveVar}
-          onOpenEnv={onOpenEnv}
-          onPasteText={onUrlPaste}
-        />
-        {send}
+          <Select
+            className={`method-picker ${methodClass(method)}`}
+            label="Method"
+            value={method}
+            options={methodSelectOptions(method)}
+            onChange={(m) => onMethodChange?.(m)}
+            disabled={methodDisabled}
+          />
+          <UrlField
+            inputRef={urlInputRef}
+            className="url-input"
+            value={url}
+            onChange={(v) => onUrlChange?.(v)}
+            onFocusChange={onUrlFocusChange}
+            historyKey={urlHistoryKey}
+            placeholder="{{baseUrl}}/path"
+            readOnly={urlReadOnly}
+            env={env}
+            envPairs={envPairs}
+            globalPairs={globalPairs}
+            onSaveVar={onSaveVar}
+            onOpenEnv={onOpenEnv}
+            onPasteText={onUrlPaste}
+          />
+          {send}
         </div>
         {actions}
       </div>

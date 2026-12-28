@@ -97,6 +97,8 @@ import {
 } from "./ui";
 import { loadTheme, saveTheme } from "./theme";
 import {
+  diffTokens,
+  keepEdits,
   sourceKeys,
   syncSelectedVars,
   uniqueEnvName,
@@ -108,7 +110,6 @@ import {
   resolveRequestUrl,
   splitUrl,
 } from "./envVar";
-import { diffTokens } from "./envSync";
 import {
   AUTH_TYPE_OPTIONS,
   BODY_TYPE_OPTIONS,
@@ -2258,6 +2259,7 @@ function App() {
     };
   }, [mcpLogsOpen]);
 
+  const savedEnvsRef = useRef<Environment[]>([]);
   const refreshEnvs = useCallback(async () => {
     if (!workspaceId) {
       setEnvs([]);
@@ -2267,10 +2269,22 @@ function App() {
     const list = await invoke<Environment[]>("list_environments", {
       workspaceId,
     });
+    const before = savedEnvsRef.current;
+    savedEnvsRef.current = list;
     setEnvs(list);
-    const drafts: Record<string, Pair[]> = {};
-    for (const e of list) drafts[e.id] = parseVars(e.varsJson);
-    setEnvDrafts(drafts);
+    setEnvDrafts((d) => {
+      const drafts: Record<string, Pair[]> = {};
+      for (const e of list) {
+        const old = before.find((b) => b.id === e.id);
+        const edits =
+          old && envIsDirty(old, d)
+            ? (keepEdits(d[e.id], JSON.parse(old.varsJson), JSON.parse(e.varsJson)) as Pair[])
+            : null;
+        drafts[e.id] =
+          edits && varsToJson(edits) !== e.varsJson ? edits : parseVars(e.varsJson);
+      }
+      return drafts;
+    });
   }, [workspaceId]);
 
   const refreshWorkspaces = useCallback(async () => {
@@ -4221,7 +4235,7 @@ function App() {
         failed.length ? `failed: ${failed.join(", ")}` : null,
         result.stoppedEarly ? "stopped early" : null,
         extractedKeys.length
-          ? `extracted ${extractedKeys.join(", ")}`
+          ? `saved ${extractedKeys.join(", ")}`
           : null,
       ].filter(Boolean);
       setRunToast(

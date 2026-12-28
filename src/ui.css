@@ -596,7 +596,6 @@ input.ui-input:is(:disabled, :read-only) {
   overflow-wrap: anywhere;
 }
 
-.ui-toast-error,
-.ui-suggest-error {
+.ui-toast-error {
   color: var(--bad);
 }
