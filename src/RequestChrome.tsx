@@ -1,4 +1,5 @@
 import type { ReactNode, RefObject } from "react";
+import { methodClass } from "./methodStyle";
 import { Select } from "./ui";
 import { UrlField } from "./UrlField";
 
@@ -38,6 +39,7 @@ export function RequestChrome({
   onSaveVar,
   onOpenEnv,
   onUrlPaste,
+  send,
   actions,
 }: {
   crumbPath?: string[];
@@ -61,6 +63,8 @@ export function RequestChrome({
   onSaveVar: (name: string, value: string) => void | Promise<void>;
   onOpenEnv?: (envId: string) => void;
   onUrlPaste?: (text: string) => boolean;
+  /** Joined to the end of the URL field. */
+  send?: ReactNode;
   actions?: ReactNode;
 }) {
   const showCrumb = crumbPath.length > 0 || Boolean(titleSlot || title);
@@ -73,7 +77,7 @@ export function RequestChrome({
             <span key={`${i}-${part}`} className="req-crumb-seg">
               {i > 0 && (
                 <span className="req-crumb-sep" aria-hidden>
-                  ›
+                  /
                 </span>
               )}
               <span className="req-crumb-part">{part}</span>
@@ -81,7 +85,7 @@ export function RequestChrome({
           ))}
           {crumbPath.length > 0 && (
             <span className="req-crumb-sep" aria-hidden>
-              ›
+              /
             </span>
           )}
           {titleSlot ?? (
@@ -92,7 +96,6 @@ export function RequestChrome({
           {resolvedUrl?.trim() ? (
             <span
               className="req-crumb-url"
-              title={resolvedUrl}
               data-tip={resolvedUrl}
             >
               {resolvedUrl}
@@ -101,13 +104,14 @@ export function RequestChrome({
         </div>
       )}
       <div className="url-bar">
+        <div className="url-group">
         <Select
-          className="method-picker"
+          className={`method-picker ${methodClass(method)}`}
+          label="Method"
           value={method}
           options={methodSelectOptions(method)}
           onChange={(m) => onMethodChange?.(m)}
           disabled={methodDisabled}
-          tip="Method"
         />
         <UrlField
           inputRef={urlInputRef}
@@ -125,6 +129,8 @@ export function RequestChrome({
           onOpenEnv={onOpenEnv}
           onPasteText={onUrlPaste}
         />
+        {send}
+        </div>
         {actions}
       </div>
     </>

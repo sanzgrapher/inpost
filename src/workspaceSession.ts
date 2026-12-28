@@ -67,7 +67,7 @@ export function emptySession(
     rail: "collections",
     expandedFolders: {},
     expandedCollections: {},
-    settingsSection: "mcp",
+    settingsSection: "general",
     envViewId: null,
     sidebarWidth: SIDEBAR_DEFAULT,
     splitRatio: SPLIT_DEFAULT,
@@ -112,7 +112,7 @@ function normalize(raw: unknown, fallbackDock: LayoutDock): WorkspaceSession {
           )
         : {},
     settingsSection:
-      typeof o.settingsSection === "string" ? o.settingsSection : "mcp",
+      typeof o.settingsSection === "string" ? o.settingsSection : "general",
     envViewId: typeof o.envViewId === "string" ? o.envViewId : null,
     sidebarWidth:
       typeof o.sidebarWidth === "number" && Number.isFinite(o.sidebarWidth)

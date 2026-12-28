@@ -12,7 +12,7 @@
 
   --text: #1c1c1a;
   --muted: #5c5c58;
-  --faint: #6c6c67;
+  --faint: #656560;
 
   /* accent = text and lines, accent-fill = behind white text */
   --accent: #1d5bc4;
@@ -78,11 +78,11 @@
 
   --text: #e8e8e4;
   --muted: #a8a8a2;
-  --faint: #94948e;
+  --faint: #a0a09a;
 
   --accent: #82aef5;
   --accent-fill: #2c66cb;
-  --accent-fill-hover: #3a75dc;
+  --accent-fill-hover: #3470d3;
   --accent-soft: #263550;
 
   --ok: #6fc598;

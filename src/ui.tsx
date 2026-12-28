@@ -13,7 +13,7 @@ import {
   type RefObject,
 } from "react";
 import { createPortal } from "react-dom";
-import { ChevronDown, X } from "lucide-react";
+import { Check, ChevronDown, X } from "lucide-react";
 import "./ui.css";
 
 const Ism = { size: 14, strokeWidth: 1.75 } as const;
@@ -390,6 +390,7 @@ export function Select({
   placeholder = "Select…",
   className = "",
   tip,
+  label,
   disabled = false,
 }: {
   value: string;
@@ -398,6 +399,8 @@ export function Select({
   placeholder?: string;
   className?: string;
   tip?: string;
+  /** Accessible name when no visible label sits next to it. */
+  label?: string;
   disabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
@@ -405,6 +408,35 @@ export function Select({
   const menuRef = useRef<HTMLDivElement>(null);
   const menuPos = useMenuPos(rootRef, open && !disabled);
   const current = options.find((o) => o.id === value);
+  const listId = useId();
+  const [at, setAt] = useState(0);
+
+  function show() {
+    setAt(Math.max(0, options.findIndex((o) => o.id === value)));
+    setOpen(true);
+  }
+
+  function onKeyDown(e: React.KeyboardEvent) {
+    const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+    if (step) {
+      e.preventDefault();
+      if (!open) show();
+      else setAt((i) => Math.min(options.length - 1, Math.max(0, i + step)));
+    } else if (open && (e.key === "Enter" || e.key === " ")) {
+      e.preventDefault();
+      if (options[at]) onChange(options[at].id);
+      setOpen(false);
+    } else if (open && e.key === "Escape") {
+      e.stopPropagation();
+      setOpen(false);
+    } else if (e.key === "Tab") {
+      setOpen(false);
+    }
+  }
+
+  useEffect(() => {
+    if (open) menuRef.current?.children[at]?.scrollIntoView({ block: "nearest" });
+  }, [open, at, menuPos]);
 
   useEffect(() => {
     if (!open) return;
@@ -427,11 +459,15 @@ export function Select({
       <button
         type="button"
         className={`ui-select-trigger ${open ? "open" : ""}`}
+        role="combobox"
+        aria-label={label ?? tip}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-controls={open ? listId : undefined}
+        aria-activedescendant={open ? `${listId}-${at}` : undefined}
         disabled={disabled}
-        onClick={() => {
-          if (disabled) return;
-          setOpen((v) => !v);
-        }}
+        onKeyDown={onKeyDown}
+        onClick={() => (open ? setOpen(false) : show())}
       >
         <span className="ui-select-value">
           {current?.label ?? placeholder}
@@ -441,18 +477,24 @@ export function Select({
         </span>
       </button>
       {menuPos && createPortal(
-        <div className="ui-select-menu" ref={menuRef} style={menuPos}>
-          {options.map((o) => (
+        <div className="ui-select-menu" id={listId} role="listbox" ref={menuRef} style={menuPos}>
+          {options.map((o, i) => (
             <button
               key={o.id}
+              id={`${listId}-${i}`}
               type="button"
-              className={`ui-select-option ${o.id === value ? "active" : ""}`}
+              role="option"
+              tabIndex={-1}
+              aria-selected={o.id === value}
+              className={`ui-select-option ${i === at ? "active" : ""}`}
+              onMouseEnter={() => setAt(i)}
               onClick={() => {
                 onChange(o.id);
                 setOpen(false);
               }}
             >
               {o.label}
+              {o.id === value && <Check {...Ism} aria-hidden />}
             </button>
           ))}
         </div>,
@@ -651,6 +693,14 @@ export function Modal({
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
 
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const from = document.activeElement as HTMLElement | null;
+    if (!ref.current?.contains(from)) ref.current?.focus();
+    return () => from?.focus();
+  }, [open]);
+
   if (!open) return null;
 
   return (
@@ -666,7 +716,19 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         aria-label={title}
+        ref={ref}
+        tabIndex={-1}
         onMouseDown={(e) => e.stopPropagation()}
+        onKeyDown={(e) => {
+          // Keep Tab inside the dialog.
+          if (e.key !== "Tab" || e.shiftKey) return;
+          const items = e.currentTarget.querySelectorAll<HTMLElement>(
+            "button:not(:disabled), input:not(:disabled), textarea",
+          );
+          if (document.activeElement !== items[items.length - 1]) return;
+          e.preventDefault();
+          items[0].focus();
+        }}
       >
         <div className="ui-modal-head">
           <h2 className="ui-modal-title">{title}</h2>

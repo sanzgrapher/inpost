@@ -7,33 +7,40 @@ import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import {
-  BookmarkPlus,
+  ArrowLeftRight,
   ArrowUpCircle,
+  BookmarkPlus,
   BookOpen,
   Braces,
   Box,
   ChevronDown,
   ChevronRight,
-  ChevronUp,
+  ChevronsDownUp,
+  ChevronsUpDown,
+  Check,
   Copy,
+  CopyPlus,
   FileUp,
   Folder,
-  FolderPlus,
+  FolderOpen,
   Hexagon,
   History,
   Keyboard,
-  Layers,
+  KeyRound,
   Library,
   Minus,
   MoreHorizontal,
   Pencil,
+  Play,
   Plus,
   RefreshCw,
-  Search,
+  PanelBottom,
+  PanelRight,
   Settings,
   SlidersHorizontal,
   Square,
   Trash2,
+  Unplug,
   Upload,
   X,
   ExternalLink,
@@ -48,7 +55,7 @@ import {
   type LatestRelease,
 } from "./appUpdate";
 import { CodeEditor } from "./CodeEditor";
-import { ResponseBody } from "./ResponseBody";
+import { ResponseBody, ResponseMeta } from "./ResponseBody";
 import { DocArticle } from "./Docs";
 import { GlobalSearch } from "./GlobalSearch";
 import { HistoryDetail } from "./HistoryDetail";
@@ -73,7 +80,22 @@ import {
   type ClosedTab,
   type TabCloseAction,
 } from "./tabClose";
-import { Button, Modal, Select, useDialogs } from "./ui";
+import {
+  Button,
+  IconButton,
+  Kbd,
+  Menu,
+  MenuItem,
+  MenuSep,
+  Modal,
+  Segmented,
+  Select,
+  Switch,
+  Tabs,
+  Toast,
+  useDialogs,
+} from "./ui";
+import { loadTheme, saveTheme } from "./theme";
 import {
   sourceKeys,
   syncSelectedVars,
@@ -113,10 +135,8 @@ import {
 } from "./workspaceSession";
 import "./App.css";
 
-/** Dense UI stroke — matches Yaak/Lucide desktop defaults. */
-const I = { size: 14, strokeWidth: 1.75 } as const;
-const Ism = { size: 12, strokeWidth: 1.75 } as const;
-const Imd = { size: 15, strokeWidth: 1.75 } as const;
+const I = { size: 16, strokeWidth: 1.75 } as const;
+const Ism = { size: 14, strokeWidth: 1.75 } as const;
 
 /** GitHub mark — lucide dropped brand icons. */
 function GithubMark({ size = 16 }: { size?: number }) {
@@ -137,8 +157,17 @@ function GithubMark({ size = 16 }: { size?: number }) {
     </svg>
   );
 }
-/** Solid fill for folder/collection marks in the tree. */
-const Ifill = { size: 14, strokeWidth: 1.5, fill: "currentColor" } as const;
+
+/** What a tab is, at a glance: an icon, a method, or both. Used by the strip and the tab search. */
+function TabMark({ kind, method }: { kind: string; method?: string }) {
+  const Icon = { settings: Settings, docs: BookOpen, env: Braces, history: History }[kind];
+  return (
+    <>
+      {Icon && <Icon {...Ism} className="tab-icon" aria-hidden />}
+      {method && <span className={methodClass(method)}>{methodLabel(method)}</span>}
+    </>
+  );
+}
 
 type Workspace = { id: string; name: string };
 type Collection = {
@@ -265,7 +294,10 @@ type HistoryEntry = {
   exampleName?: string | null;
   createdAt: number;
 };
-type ReqTab = "overview" | "params" | "headers" | "body" | "auth" | "extract" | "tests" | "scripts";
+type ReqTab = "overview" | "params" | "headers" | "body" | "auth" | "tests" | "scripts";
+/** Tab note for “has content” where a count says nothing. */
+const DOT = <span className="ui-dot" />;
+const pairCount = (pairs: Pair[]) => pairs.filter((p) => p.key.trim()).length;
 type ResTab = "body" | "headers" | "tests" | "console" | "history" | "examples";
 type ScriptField = "preRequestScript" | "postResponseScript";
 const SCRIPT_FIELDS: { id: ScriptField; label: string; hint: string; example: string }[] = [
@@ -279,7 +311,7 @@ inpost.request.headers.upsert("X-Signature", sign);`,
   {
     id: "postResponseScript",
     label: "After response",
-    hint: "Runs after Tests and Extract. An error shows as a failed test.",
+    hint: "Runs after Tests. An error shows as a failed test.",
     example: `inpost.test("created", () => inpost.expect(inpost.response.code).to.equal(201));
 inpost.environment.set("requestId", inpost.response.headers.get("X-Request-Id"));`,
   },
@@ -434,7 +466,7 @@ function saveAutoSaveDelayMs(ms: number) {
 function asSettingsSection(v: string): SettingsSection {
   if (v === "general" || v === "shortcuts" || v === "mcp") return v;
   if (v.startsWith(WS_SETTINGS_PREFIX)) return v as SettingsSection;
-  return "mcp";
+  return "general";
 }
 
 function folderPath(
@@ -932,14 +964,9 @@ function MultipartTable({
                   {p.value ? p.value.split(/[\\/]/).pop() : "Choose file…"}
                 </button>
                 {p.value && (
-                  <button
-                    type="button"
-                    className="mp-file-clear"
-                    aria-label="Clear file"
-                    onClick={() => update(i, { value: "" })}
-                  >
+                  <IconButton label="Clear file" onClick={() => update(i, { value: "" })}>
                     <X {...Ism} />
-                  </button>
+                  </IconButton>
                 )}
               </div>
             ) : envHover ? (
@@ -962,20 +989,15 @@ function MultipartTable({
                 onChange={(e) => update(i, { value: e.target.value })}
               />
             )}
-            <button
-              type="button"
-              className="icon-btn"
-              onClick={() => remove(i)}
-              aria-label="Remove"
-            >
-              <Trash2 {...Ism} />
-            </button>
+            <IconButton label="Remove" onClick={() => remove(i)}>
+              <X {...Ism} />
+            </IconButton>
           </div>
         );
       })}
-      <button
-        type="button"
-        className="link-btn"
+      <Button
+        size="sm"
+        variant="ghost"
         onClick={() => {
           const filled = pairs.filter(
             (p) => p.key || p.value || p.type === "file",
@@ -986,8 +1008,8 @@ function MultipartTable({
           ]);
         }}
       >
-        <Plus {...Ism} /> Add more
-      </button>
+        <Plus {...Ism} /> Add part
+      </Button>
     </div>
   );
 }
@@ -1004,8 +1026,8 @@ function TitleBar({
   searchLoading,
   onSearchOpen,
   onFocusSearch,
-  onOpenSettings,
   onOpenWorkspaceSettings,
+  children,
 }: {
   workspaces: Workspace[];
   workspaceId: string;
@@ -1018,8 +1040,9 @@ function TitleBar({
   searchLoading?: boolean;
   onSearchOpen: (item: IndexItem) => void;
   onFocusSearch?: () => void;
-  onOpenSettings: () => void;
   onOpenWorkspaceSettings: (id: string) => void;
+  /** Shown before the window controls. */
+  children?: ReactNode;
 }) {
   const win = getCurrentWindow();
   const [open, setOpen] = useState(false);
@@ -1056,29 +1079,31 @@ function TitleBar({
           draggable={false}
           data-tauri-drag-region
         />
-        <span className="titlebar-label" data-tauri-drag-region>
-          {import.meta.env.DEV ? "Inpost Dev" : "Inpost"}
-        </span>
+        {import.meta.env.DEV && (
+          <span className="titlebar-dev" data-tauri-drag-region>
+            Dev
+          </span>
+        )}
         <div className="ws-picker" ref={rootRef}>
           <button
             type="button"
             className="ws-trigger"
+            aria-haspopup="true"
+            aria-expanded={open}
             onClick={() => setOpen((v) => !v)}
             data-tip={current?.name ? `Workspace: ${current.name}` : "Switch workspace"}
           >
             <span className="ws-trigger-name">
               {current?.name ?? "Workspace"}
             </span>
-            <span className="ws-chevron">
-              <ChevronDown {...Ism} />
-            </span>
+            <ChevronDown {...Ism} aria-hidden />
           </button>
           {open && (
             <div className="ws-menu">
               <input
                 ref={wsSearchRef}
                 className="ws-search"
-                placeholder="Search workspaces…"
+                placeholder="Find a workspace"
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
                 onKeyDown={(e) => {
@@ -1112,11 +1137,8 @@ function TitleBar({
                     >
                       <span className="ws-row-name">{w.name}</span>
                     </button>
-                    <button
-                      type="button"
-                      className="ws-row-settings"
-                      data-tip="Workspace settings"
-                      aria-label={`Settings for ${w.name}`}
+                    <IconButton
+                      label={`Settings for ${w.name}`}
                       onClick={(e) => {
                         e.stopPropagation();
                         setOpen(false);
@@ -1125,21 +1147,22 @@ function TitleBar({
                       }}
                     >
                       <Settings {...Ism} />
-                    </button>
+                    </IconButton>
                   </li>
                 ))}
               </ul>
-              <button
-                type="button"
-                className="ui-btn ui-btn-ghost ui-btn-sm ws-create"
+              <Button
+                size="sm"
+                variant="ghost"
+                className="ws-create"
                 onClick={() => {
                   setOpen(false);
                   setQ("");
                   onCreate();
                 }}
               >
-                <Plus {...Ism} /> Create workspace
-              </button>
+                <Plus {...Ism} /> New workspace
+              </Button>
             </div>
           )}
         </div>
@@ -1159,15 +1182,7 @@ function TitleBar({
       </div>
 
       <div className="titlebar-right">
-        <button
-          type="button"
-          className="titlebar-settings"
-          aria-label="Settings"
-          data-tip="Settings"
-          onClick={onOpenSettings}
-        >
-          <Settings {...Imd} />
-        </button>
+        {children}
         <div className="titlebar-controls">
           <button
             type="button"
@@ -1246,7 +1261,7 @@ function CollectionDocView({
       title={collection.name}
       value={text}
       onChange={setText}
-      placeholder="Document this collection — Markdown supported. Exports as the OpenAPI info description."
+      placeholder="Describe this collection in Markdown. It is exported as the OpenAPI info description."
       emptyHint="Document this collection…"
       actions={
         dirty ? (
@@ -1256,6 +1271,46 @@ function CollectionDocView({
         ) : null
       }
     />
+  );
+}
+
+function SettingsGroup({ title, children }: { title?: string; children: ReactNode }) {
+  return (
+    <section className="settings-group">
+      {title && <h3>{title}</h3>}
+      {children}
+    </section>
+  );
+}
+
+function SettingsRow({
+  title,
+  desc,
+  code,
+  error,
+  children,
+}: {
+  title: string;
+  desc?: ReactNode;
+  /** Value to copy, shown under the description. */
+  code?: string;
+  error?: string | null;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="settings-row">
+      <div className="settings-row-text">
+        <div className="settings-row-title">{title}</div>
+        {desc && <div className="muted">{desc}</div>}
+        {error && (
+          <div className="settings-row-error" role="alert">
+            {error}
+          </div>
+        )}
+        {code && <pre className="settings-code">{code}</pre>}
+      </div>
+      <div className="settings-row-control">{children}</div>
+    </div>
   );
 }
 
@@ -1305,6 +1360,7 @@ function SettingsView({
   const [copied, setCopied] = useState<"path" | "json" | "url" | "wsid" | null>(
     null,
   );
+  const [theme, setTheme] = useState(loadTheme);
   const [filter, setFilter] = useState("");
   const [trustSystemCerts, setTrustSystemCerts] = useState<boolean | null>(null);
 
@@ -1381,9 +1437,9 @@ function SettingsView({
   }
 
   const sections: { id: SettingsAppSection; label: string; icon: ReactNode }[] = [
-    { id: "general", label: "General", icon: <SlidersHorizontal {...I} /> },
-    { id: "shortcuts", label: "Keyboard", icon: <Keyboard {...I} /> },
-    { id: "mcp", label: "MCP", icon: <Hexagon {...I} /> },
+    { id: "general", label: "General", icon: <SlidersHorizontal {...Ism} aria-hidden /> },
+    { id: "shortcuts", label: "Keyboard", icon: <Keyboard {...Ism} aria-hidden /> },
+    { id: "mcp", label: "MCP", icon: <Hexagon {...Ism} aria-hidden /> },
   ];
   const needle = filter.trim().toLowerCase();
   const visible = needle
@@ -1410,8 +1466,8 @@ function SettingsView({
     <div className="settings-view">
       <nav className="settings-nav" aria-label="Settings">
         <input
-          className="settings-search"
-          placeholder="Search settings"
+          className="ui-input ui-input-sm"
+          placeholder="Find a setting"
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
           aria-label="Search settings"
@@ -1424,16 +1480,14 @@ function SettingsView({
               className={section === s.id ? "active" : ""}
               onClick={() => onSection(s.id)}
             >
-              <span className="settings-nav-ico" aria-hidden>
-                {s.icon}
-              </span>
+              {s.icon}
               {s.label}
             </button>
           ))}
           {showWorkspaceSep && (
             <>
               <div className="settings-nav-sep" role="presentation">
-                Workspace
+                Workspaces
               </div>
               {visibleWorkspaces.map((w) => (
                 <button
@@ -1442,12 +1496,10 @@ function SettingsView({
                   className={selectedWsId === w.id ? "active" : ""}
                   onClick={() => onSection(wsSettingsId(w.id))}
                 >
-                  <span className="settings-nav-ico" aria-hidden>
-                    <Box {...I} />
-                  </span>
+                  <Box {...Ism} aria-hidden />
                   <span className="settings-nav-label">{w.name}</span>
                   {w.id === workspaceId && (
-                    <span className="settings-nav-badge">Active</span>
+                    <span className="ui-badge">Open</span>
                   )}
                 </button>
               ))}
@@ -1467,572 +1519,270 @@ function SettingsView({
           <>
             <h2 className="settings-title">General</h2>
 
-            <h3 className="settings-group">About</h3>
-            <div className="settings-stack">
-              <div className="settings-card">
-                <div className="settings-item settings-about-brand">
-                  <img
-                    className="settings-about-logo"
-                    src="/inpost_32.png"
-                    alt=""
-                    width={32}
-                    height={32}
-                    draggable={false}
-                  />
-                  <div className="settings-item-text">
-                    <div className="settings-item-title">Inpost</div>
-                    <div className="settings-item-desc">
-                      {appVersion ? (
-                        <>
-                          Version <span className="mono">{appVersion}</span>
-                          {updateCheck === "available" && updateAvail && (
-                            <> · {updateAvail.version} available</>
-                          )}
-                          {updateCheck === "current" && <> · Up to date</>}
-                          {updateCheck === "error" && (
-                            <> · Couldn’t check for updates</>
-                          )}
-                        </>
-                      ) : (
-                        "Loading…"
-                      )}
-                    </div>
-                  </div>
-                  {updateCheck === "available" && updateAvail ? (
-                    <button
-                      type="button"
-                      className="settings-action"
-                      onClick={() => void openUrl(updateAvail.url)}
-                    >
-                      Download
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      className="settings-action"
-                      disabled={updateCheck === "checking" || !appVersion}
-                      onClick={() => void runUpdateCheck()}
-                    >
-                      {updateCheck === "checking"
-                        ? "Checking…"
-                        : "Check for updates"}
-                    </button>
-                  )}
-                </div>
-                <div className="settings-item">
-                  <span className="settings-about-gh" aria-hidden>
-                    <GithubMark size={18} />
-                  </span>
-                  <div className="settings-item-text">
-                    <div className="settings-item-title">GitHub</div>
-                    <div className="settings-item-desc">
-                      <button
-                        type="button"
-                        className="settings-link mono"
-                        onClick={() => void openUrl(REPO_URL)}
-                      >
-                        {GITHUB_REPO}
-                      </button>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    className="settings-action"
-                    onClick={() => void openUrl(REPO_URL)}
-                  >
-                    Open
-                  </button>
-                </div>
-                <div className="settings-item">
-                  <div className="settings-item-text">
-                    <div className="settings-item-title">Local-first</div>
-                    <div className="settings-item-desc">
-                      No account required. Collections, environments, and history
-                      stay on this device.
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
+            <SettingsGroup title="Appearance">
+              <SettingsRow title="Theme" desc="System follows your desktop’s light or dark setting.">
+                <Segmented
+                  label="Theme"
+                  value={theme}
+                  options={[
+                    { id: "system", label: "System" },
+                    { id: "light", label: "Light" },
+                    { id: "dark", label: "Dark" },
+                  ]}
+                  onChange={(t) => {
+                    saveTheme(t);
+                    setTheme(t);
+                  }}
+                />
+              </SettingsRow>
+              <SettingsRow
+                title="Response pane"
+                desc={
+                  <>
+                    Beside the request, or below it. <Kbd keys={["Ctrl", "J"]} /> shows and hides
+                    it.
+                  </>
+                }
+              >
+                <Segmented
+                  label="Response pane"
+                  value={layoutDock}
+                  options={[
+                    { id: "right", label: "Right" },
+                    { id: "bottom", label: "Bottom" },
+                  ]}
+                  onChange={onLayoutDock}
+                />
+              </SettingsRow>
+            </SettingsGroup>
 
-            <h3 className="settings-group">Layout</h3>
-            <div className="settings-stack">
-              <div className="settings-card">
-                <div className="settings-item">
-                  <div className="settings-item-text">
-                    <div className="settings-item-title">Response pane</div>
-                    <div className="settings-item-desc">
-                      Dock the response editor to the right of the request, or
-                      below it. <kbd>Ctrl</kbd> <kbd>J</kbd> shows and hides it.
-                    </div>
-                  </div>
-                  <div
-                    className="settings-seg"
-                    role="group"
-                    aria-label="Response dock"
-                  >
-                    <button
-                      type="button"
-                      className={layoutDock === "right" ? "active" : ""}
-                      onClick={() => onLayoutDock("right")}
-                    >
-                      Right
-                    </button>
-                    <button
-                      type="button"
-                      className={layoutDock === "bottom" ? "active" : ""}
-                      onClick={() => onLayoutDock("bottom")}
-                    >
-                      Bottom
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
+            <SettingsGroup title="Requests">
+              <SettingsRow
+                title="Auto save"
+                desc="Save the open request after you stop editing."
+              >
+                <Switch label="Auto save" checked={autoSave} onChange={onAutoSave} />
+              </SettingsRow>
+              <SettingsRow
+                title="Auto save delay"
+                desc={`Milliseconds after the last change, from ${AUTO_SAVE_DELAY_MIN} to ${AUTO_SAVE_DELAY_MAX}.`}
+              >
+                <input
+                  className="ui-input ui-input-sm settings-num"
+                  type="number"
+                  min={AUTO_SAVE_DELAY_MIN}
+                  max={AUTO_SAVE_DELAY_MAX}
+                  step={50}
+                  disabled={!autoSave}
+                  value={autoSaveDelayMs}
+                  aria-label="Auto save delay in milliseconds"
+                  onChange={(e) => {
+                    const n = Number(e.target.value);
+                    if (!Number.isFinite(n)) return;
+                    onAutoSaveDelayMs(clampAutoSaveDelay(n));
+                  }}
+                  onBlur={(e) => {
+                    onAutoSaveDelayMs(clampAutoSaveDelay(Number(e.target.value)));
+                  }}
+                />
+              </SettingsRow>
+              <SettingsRow
+                title="Trust system certificates"
+                desc="Also accept HTTPS certificates from authorities installed on this computer, such as mkcert or your company’s. While off, only public authorities are trusted."
+              >
+                <Switch
+                  label="Trust system certificates"
+                  checked={trustSystemCerts}
+                  onChange={(on) => void applyTrustSystemCerts(on)}
+                />
+              </SettingsRow>
+            </SettingsGroup>
 
-            <h3 className="settings-group">Save</h3>
-            <div className="settings-stack">
-              <div className="settings-card">
-                <div className="settings-item">
-                  <div className="settings-item-text">
-                    <div className="settings-item-title">Auto save</div>
-                    <div className="settings-item-desc">
-                      Automatically save the open request after you stop editing.
-                    </div>
-                  </div>
-                  <div
-                    className="settings-seg"
-                    role="group"
-                    aria-label="Auto save"
-                  >
-                    <button
-                      type="button"
-                      className={autoSave ? "" : "active"}
-                      onClick={() => onAutoSave(false)}
-                    >
-                      Off
-                    </button>
-                    <button
-                      type="button"
-                      className={autoSave ? "active" : ""}
-                      onClick={() => onAutoSave(true)}
-                    >
-                      On
-                    </button>
-                  </div>
-                </div>
-                <div className="settings-item">
-                  <div className="settings-item-text">
-                    <div className="settings-item-title">Save after delay</div>
-                    <div className="settings-item-desc">
-                      Wait this many milliseconds after the last change, then
-                      save ({AUTO_SAVE_DELAY_MIN}–{AUTO_SAVE_DELAY_MAX} ms).
-                    </div>
-                  </div>
-                  <input
-                    className="settings-num"
-                    type="number"
-                    min={AUTO_SAVE_DELAY_MIN}
-                    max={AUTO_SAVE_DELAY_MAX}
-                    step={50}
-                    disabled={!autoSave}
-                    value={autoSaveDelayMs}
-                    aria-label="Auto save delay in milliseconds"
-                    onChange={(e) => {
-                      const n = Number(e.target.value);
-                      if (!Number.isFinite(n)) return;
-                      onAutoSaveDelayMs(clampAutoSaveDelay(n));
-                    }}
-                    onBlur={(e) => {
-                      onAutoSaveDelayMs(
-                        clampAutoSaveDelay(Number(e.target.value)),
-                      );
-                    }}
-                  />
-                </div>
-              </div>
-            </div>
+            <SettingsGroup title="App">
+              <SettingsRow
+                title="Keep running when the window is closed"
+                desc="Closing hides the window and MCP keeps working. Use the tray icon to open Inpost again or to quit it."
+                error={keepRunningError}
+              >
+                <Switch
+                  label="Keep running when the window is closed"
+                  checked={keepRunning}
+                  onChange={(on) => void applyKeepRunning(on)}
+                />
+              </SettingsRow>
+              <SettingsRow
+                title="Developer mode"
+                desc={
+                  <>
+                    Allows the right-click menu and the inspector (<Kbd keys={["F12"]} />,{" "}
+                    <Kbd keys={["Ctrl", "Shift", "I"]} />
+                    ).
+                  </>
+                }
+              >
+                <Switch label="Developer mode" checked={devMode} onChange={onDevMode} />
+              </SettingsRow>
+            </SettingsGroup>
 
-            <h3 className="settings-group">Requests</h3>
-            <div className="settings-stack">
-              <div className="settings-card">
-                <div className="settings-item">
-                  <div className="settings-item-text">
-                    <div className="settings-item-title">
-                      Trust system certificates
-                    </div>
-                    <div className="settings-item-desc">
-                      Also accept HTTPS certificates from authorities installed on
-                      this computer, such as mkcert or your company&apos;s. While
-                      off, only public authorities are trusted.
-                    </div>
-                  </div>
-                  <div
-                    className="settings-seg"
-                    role="group"
-                    aria-label="Trust system certificates"
+            <SettingsGroup title="About">
+              <SettingsRow
+                title="Inpost"
+                desc={
+                  <>
+                    {appVersion ? `Version ${appVersion}` : "Loading…"}
+                    {updateCheck === "available" && updateAvail && `, ${updateAvail.version} is available`}
+                    {updateCheck === "current" && ", up to date"}
+                    {updateCheck === "error" && ". Couldn’t check for updates"}. No account needed:
+                    collections, environments and history stay on this device.
+                  </>
+                }
+              >
+                {updateCheck === "available" && updateAvail ? (
+                  <Button size="sm" onClick={() => void openUrl(updateAvail.url)}>
+                    Download
+                  </Button>
+                ) : (
+                  <Button
+                    size="sm"
+                    disabled={updateCheck === "checking" || !appVersion}
+                    onClick={() => void runUpdateCheck()}
                   >
-                    <button
-                      type="button"
-                      className={trustSystemCerts === false ? "active" : ""}
-                      onClick={() => void applyTrustSystemCerts(false)}
-                    >
-                      Off
-                    </button>
-                    <button
-                      type="button"
-                      className={trustSystemCerts ? "active" : ""}
-                      onClick={() => void applyTrustSystemCerts(true)}
-                    >
-                      On
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <h3 className="settings-group">Background</h3>
-            <div className="settings-stack">
-              <div className="settings-card">
-                <div className="settings-item">
-                  <div className="settings-item-text">
-                    <div className="settings-item-title">
-                      Keep running when the window is closed
-                    </div>
-                    <div className="settings-item-desc">
-                      Closing hides the window and MCP keeps working. Use the tray
-                      icon to open Inpost again or to quit it.
-                    </div>
-                    {keepRunningError && (
-                      <div className="settings-item-desc" role="alert">
-                        {keepRunningError}
-                      </div>
-                    )}
-                  </div>
-                  <div
-                    className="settings-seg"
-                    role="group"
-                    aria-label="Keep running when the window is closed"
-                  >
-                    <button
-                      type="button"
-                      className={keepRunning === false ? "active" : ""}
-                      onClick={() => void applyKeepRunning(false)}
-                    >
-                      Off
-                    </button>
-                    <button
-                      type="button"
-                      className={keepRunning ? "active" : ""}
-                      onClick={() => void applyKeepRunning(true)}
-                    >
-                      On
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <h3 className="settings-group">Developer</h3>
-            <div className="settings-stack">
-              <div className="settings-card">
-                <div className="settings-item">
-                  <div className="settings-item-text">
-                    <div className="settings-item-title">Developer mode</div>
-                    <div className="settings-item-desc">
-                      While off, the right-click menu and inspector shortcuts
-                      (<kbd>F12</kbd>, <kbd>Ctrl</kbd> <kbd>Shift</kbd>{" "}
-                      <kbd>I</kbd>) are blocked.
-                    </div>
-                  </div>
-                  <div
-                    className="settings-seg"
-                    role="group"
-                    aria-label="Developer mode"
-                  >
-                    <button
-                      type="button"
-                      className={devMode ? "" : "active"}
-                      onClick={() => onDevMode(false)}
-                    >
-                      Off
-                    </button>
-                    <button
-                      type="button"
-                      className={devMode ? "active" : ""}
-                      onClick={() => onDevMode(true)}
-                    >
-                      On
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
+                    {updateCheck === "checking" ? "Checking…" : "Check for updates"}
+                  </Button>
+                )}
+              </SettingsRow>
+              <SettingsRow title="Source code" desc={GITHUB_REPO}>
+                <Button size="sm" onClick={() => void openUrl(REPO_URL)}>
+                  <GithubMark size={14} /> Open on GitHub
+                </Button>
+              </SettingsRow>
+            </SettingsGroup>
           </>
         )}
         {section === "shortcuts" && (
           <>
             <h2 className="settings-title">Keyboard</h2>
-
-            <h3 className="settings-group">Shortcuts</h3>
-            <div className="settings-stack">
-              <div className="settings-card">
-                {SHORTCUTS.map((s) => (
-                  <div className="settings-item compact" key={s.action}>
-                    <div className="settings-item-text">
-                      <div className="settings-item-title">{s.label}</div>
-                      {s.note && (
-                        <div className="settings-item-desc">{s.note}</div>
-                      )}
-                    </div>
-                    <div className="settings-keys">
-                      {s.keys.map((k) => (
-                        <kbd key={k}>{k}</kbd>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
+            <SettingsGroup>
+              {SHORTCUTS.map((s) => (
+                <SettingsRow key={s.action} title={s.label} desc={s.note}>
+                  <Kbd keys={s.keys} />
+                </SettingsRow>
+              ))}
+            </SettingsGroup>
           </>
         )}
         {section === "mcp" && (
           <>
             <h2 className="settings-title">MCP</h2>
-
-            <h3 className="settings-group">Status</h3>
-            <div className="settings-stack">
-              <div className="settings-card">
-                <div className="settings-item">
-                  <div className="settings-item-text">
-                    <div className="settings-item-title">
-                      <span
-                        className={`mcp-dot ${
-                          mcpStatus?.running ? "ok" : "bad"
-                        }`}
-                        aria-hidden
-                      />
-                      Bridge{" "}
-                      {mcpStatus == null
-                        ? "…"
-                        : mcpStatus.running
-                          ? "running"
-                          : "not running"}
-                    </div>
-                    <div className="settings-item-desc">
-                      {mcpStatus
-                        ? `Port ${mcpStatus.port} · ${mcpStatus.bridgeUrl}`
-                        : "Checking localhost bridge…"}
-                      {" · "}
-                      Keep Inpost open while agents use stdio.
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    className="settings-action"
-                    onClick={onOpenMcpLogs}
-                  >
-                    Logs
-                  </button>
-                </div>
-              </div>
-              {mcpStatus && (
-                <div className="settings-card">
-                  <div className="settings-item">
-                    <div className="settings-item-text">
-                      <div className="settings-item-title">Bridge URL</div>
-                      <div className="settings-item-desc">
-                        Local HTTP endpoint the stdio proxy talks to.
-                      </div>
-                      <code className="settings-mono">
-                        {mcpStatus.bridgeUrl}
-                      </code>
-                    </div>
-                    <button
-                      type="button"
-                      className="settings-action"
-                      onClick={() =>
-                        void copy("url", mcpStatus.bridgeUrl)
-                      }
-                    >
-                      {copied === "url" ? "Copied" : "Copy"}
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <h3 className="settings-group">Setup</h3>
-            <div className="settings-stack">
-              <div className="settings-card">
-                <div className="settings-item">
-                  <div className="settings-item-text">
-                    <div className="settings-item-title">Stdio path</div>
-                    <div className="settings-item-desc">
-                      Point Cursor or another MCP client at this script. Keep
-                      Inpost open — the path refreshes each launch.
-                    </div>
-                    <code className="settings-mono">
-                      {path ?? "Loading…"}
-                    </code>
-                  </div>
-                  <button
-                    type="button"
-                    className="settings-action"
-                    disabled={!path}
-                    onClick={() => path && void copy("path", path)}
-                  >
-                    {copied === "path" ? "Copied" : "Copy"}
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <h3 className="settings-group">Cursor config</h3>
-            <div className="settings-stack">
-              <div className="settings-card">
-                <div className="settings-item settings-item-stack">
-                  <div className="settings-item-head">
-                    <div className="settings-item-text">
-                      <div className="settings-item-title">mcp.json snippet</div>
-                      <div className="settings-item-desc">
-                        Paste into your MCP client config.
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      className="settings-action"
-                      disabled={!path}
-                      onClick={() =>
-                        path && void copy("json", mcpCursorConfig(path))
-                      }
-                    >
-                      {copied === "json" ? "Copied" : "Copy"}
-                    </button>
-                  </div>
-                  <pre className="settings-code">
-                    {path ? mcpCursorConfig(path) : "Loading…"}
-                  </pre>
-                </div>
-              </div>
-            </div>
+            <p className="pane-hint">
+              Lets AI agents use your collections. Keep Inpost open while an agent works.
+            </p>
+            <SettingsGroup title="Bridge">
+              <SettingsRow
+                title={
+                  mcpStatus == null
+                    ? "Checking…"
+                    : mcpStatus.running
+                      ? `Running on port ${mcpStatus.port}`
+                      : "Not running"
+                }
+                desc="The local endpoint the stdio script talks to."
+                code={mcpStatus?.bridgeUrl}
+              >
+                <Button size="sm" onClick={onOpenMcpLogs}>
+                  Show log
+                </Button>
+                {mcpStatus && (
+                  <Button size="sm" onClick={() => void copy("url", mcpStatus.bridgeUrl)}>
+                    {copied === "url" ? "Copied" : "Copy"}
+                  </Button>
+                )}
+              </SettingsRow>
+            </SettingsGroup>
+            <SettingsGroup title="Connect an agent">
+              <SettingsRow
+                title="Stdio script"
+                desc="Point your MCP client at this file. It is refreshed each time Inpost starts."
+                code={path ?? "Loading…"}
+              >
+                <Button size="sm" disabled={!path} onClick={() => path && void copy("path", path)}>
+                  {copied === "path" ? "Copied" : "Copy"}
+                </Button>
+              </SettingsRow>
+              <SettingsRow
+                title="mcp.json"
+                desc="Paste into Cursor’s or another client’s MCP config."
+                code={path ? mcpCursorConfig(path) : "Loading…"}
+              >
+                <Button
+                  size="sm"
+                  disabled={!path}
+                  onClick={() => path && void copy("json", mcpCursorConfig(path))}
+                >
+                  {copied === "json" ? "Copied" : "Copy"}
+                </Button>
+              </SettingsRow>
+            </SettingsGroup>
           </>
         )}
-        {selectedWsId != null && (
-          <>
-            <h2 className="settings-title">
-              {selectedWs?.name ?? "Workspace"}
-            </h2>
-
-            {selectedWs == null ? (
-              <div className="settings-stack">
-                <div className="settings-card">
-                  <div className="settings-item">
-                    <div className="settings-item-text">
-                      <div className="settings-item-title">Not found</div>
-                      <div className="settings-item-desc">
-                        This workspace was removed. Pick another from the list.
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <>
-                <h3 className="settings-group">Identity</h3>
-                <div className="settings-stack">
-                  <div className="settings-card">
-                    <div className="settings-item">
-                      <div className="settings-item-text">
-                        <div className="settings-item-title">Name</div>
-                        <div className="settings-item-desc">
-                          Shown in the workspace picker and titlebar.
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        className="settings-action"
-                        onClick={() => onRenameWorkspace(selectedWs)}
-                      >
-                        Rename
-                      </button>
-                    </div>
-                  </div>
-                  <div className="settings-card">
-                    <div className="settings-item">
-                      <div className="settings-item-text">
-                        <div className="settings-item-title">Workspace ID</div>
-                        <div className="settings-item-desc">
-                          Use with MCP tools that take a workspaceId.
-                        </div>
-                        <code className="settings-mono">{selectedWs.id}</code>
-                      </div>
-                      <button
-                        type="button"
-                        className="settings-action"
-                        onClick={() => void copy("wsid", selectedWs.id)}
-                      >
-                        {copied === "wsid" ? "Copied" : "Copy"}
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-                <h3 className="settings-group">Switch</h3>
-                <div className="settings-stack">
-                  <div className="settings-card">
-                    <div className="settings-item">
-                      <div className="settings-item-text">
-                        <div className="settings-item-title">
-                          {selectedWs.id === workspaceId
-                            ? "Currently active"
-                            : "Open this workspace"}
-                        </div>
-                        <div className="settings-item-desc">
-                          {selectedWs.id === workspaceId
-                            ? "Collections, open tabs, dock, and history in the main view belong to this workspace and are restored when you return."
-                            : "Switches the sidebar and restores this workspace’s open tabs and layout."}
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        className="settings-action"
-                        disabled={selectedWs.id === workspaceId}
-                        onClick={() => onSwitchWorkspace(selectedWs.id)}
-                      >
-                        {selectedWs.id === workspaceId ? "Active" : "Switch"}
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-                <h3 className="settings-group">Danger zone</h3>
-                <div className="settings-stack">
-                  <div className="settings-card">
-                    <div className="settings-item">
-                      <div className="settings-item-text">
-                        <div className="settings-item-title">Delete workspace</div>
-                        <div className="settings-item-desc">
-                          {workspaces.length <= 1
-                            ? "Create another workspace before deleting this one. At least one workspace must remain."
-                            : "Permanently removes this workspace and all of its collections, folders, requests, and history."}
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        className="settings-action danger"
-                        disabled={workspaces.length <= 1}
-                        onClick={() => onDeleteWorkspace(selectedWs)}
-                      >
-                        Delete
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </>
-            )}
-          </>
-        )}
+        {selectedWsId != null &&
+          (selectedWs == null ? (
+            <>
+              <h2 className="settings-title">Workspace not found</h2>
+              <p className="pane-hint">It was removed. Pick another from the list.</p>
+            </>
+          ) : (
+            <>
+              <h2 className="settings-title">{selectedWs.name}</h2>
+              <SettingsGroup>
+                <SettingsRow title="Name" desc="Shown in the workspace picker.">
+                  <Button size="sm" onClick={() => onRenameWorkspace(selectedWs)}>
+                    Rename
+                  </Button>
+                </SettingsRow>
+                <SettingsRow
+                  title={
+                    selectedWs.id === workspaceId ? "This workspace is open" : "Open this workspace"
+                  }
+                  desc="Each workspace keeps its own collections, open tabs, layout and history."
+                >
+                  <Button
+                    size="sm"
+                    disabled={selectedWs.id === workspaceId}
+                    onClick={() => onSwitchWorkspace(selectedWs.id)}
+                  >
+                    {selectedWs.id === workspaceId ? "Open" : "Switch"}
+                  </Button>
+                </SettingsRow>
+                <SettingsRow
+                  title="Workspace ID"
+                  desc="For MCP tools that take a workspaceId."
+                  code={selectedWs.id}
+                >
+                  <Button size="sm" onClick={() => void copy("wsid", selectedWs.id)}>
+                    {copied === "wsid" ? "Copied" : "Copy"}
+                  </Button>
+                </SettingsRow>
+                <SettingsRow
+                  title="Delete workspace"
+                  desc={
+                    workspaces.length <= 1
+                      ? "At least one workspace must remain. Create another before deleting this one."
+                      : "Permanently removes its collections, folders, requests and history."
+                  }
+                >
+                  <Button
+                    size="sm"
+                    variant="danger"
+                    disabled={workspaces.length <= 1}
+                    onClick={() => onDeleteWorkspace(selectedWs)}
+                  >
+                    Delete
+                  </Button>
+                </SettingsRow>
+              </SettingsGroup>
+            </>
+          ))}
         </div>
       </div>
 
@@ -2205,11 +1955,9 @@ function App() {
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [requestHistory, setRequestHistory] = useState<HistoryEntry[]>([]);
   const [examples, setExamples] = useState<HistoryEntry[]>([]);
-  const [historyOpen, setHistoryOpen] = useState(false);
   const [histCache, setHistCache] = useState<Record<string, HistoryEntry>>({});
   const [viewingHistoryId, setViewingHistoryId] = useState<string | null>(null);
   const [copiedHistId, setCopiedHistId] = useState<string | null>(null);
-  const historyPopRef = useRef<HTMLDivElement>(null);
   const [layoutDock, setLayoutDock] = useState<LayoutDock>(
     () => bootSession.layoutDock,
   );
@@ -2430,7 +2178,6 @@ function App() {
     setError(null);
     setTabCache({});
     setSavedById({});
-    setHistoryOpen(false);
     setViewingHistoryId(null);
     setCrumbEditing(false);
     setClosedTabs([]);
@@ -3524,7 +3271,7 @@ function App() {
         id: `env:${viewingEnv.id}`,
         name: viewingEnv.name,
         kind: "env",
-        dirty: false,
+        dirty: envIsDirty(viewingEnv, envDrafts),
         active: !!envViewId,
         haystack: viewingEnv.name.toLowerCase(),
       });
@@ -3648,7 +3395,6 @@ function App() {
   useEffect(() => {
     const histId = parseHistTab(selectedId);
     if (histId) {
-      setHistoryOpen(false);
       const known =
         histCache[histId] ??
         history.find((x) => x.id === histId) ??
@@ -3665,27 +3411,12 @@ function App() {
       return;
     }
     if (!selectedId || isSpecialTab(selectedId)) {
-      setHistoryOpen(false);
       return;
     }
     refreshRequestHistory(selectedId).catch((e) => setError(String(e)));
-    setHistoryOpen(false);
     setViewingHistoryId(null);
   }, [selectedId]);
 
-  useEffect(() => {
-    if (!historyOpen) return;
-    function onDoc(e: MouseEvent) {
-      if (
-        historyPopRef.current &&
-        !historyPopRef.current.contains(e.target as Node)
-      ) {
-        setHistoryOpen(false);
-      }
-    }
-    document.addEventListener("mousedown", onDoc);
-    return () => document.removeEventListener("mousedown", onDoc);
-  }, [historyOpen]);
 
   /** The open request including unsaved editor state. */
   function editedRequest(d: HttpRequest): HttpRequest {
@@ -3786,7 +3517,6 @@ function App() {
     setHistory([]);
     setRequestHistory([]);
     setHistCache({});
-    setHistoryOpen(false);
   }
 
   async function refreshRequestHistory(requestId: string | null) {
@@ -4972,6 +4702,27 @@ function App() {
     });
   }
 
+  const renameInput = (
+    <input
+      ref={renameInputRef}
+      className="tree-rename-input"
+      aria-label="New name"
+      value={renameDraft}
+      onChange={(e) => setRenameDraft(e.target.value)}
+      onBlur={() => void commitRename()}
+      onClick={(e) => e.stopPropagation()}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          void commitRename();
+        } else if (e.key === "Escape") {
+          e.preventDefault();
+          setRenaming(null);
+        }
+      }}
+    />
+  );
+
   function renderTreeLevel(parentId: string | null): ReactNode {
     const items = siblingsOf(parentId, folders, requests).filter((item) => {
       if (!treeVis) return true;
@@ -5039,31 +4790,17 @@ function App() {
               >
                 {open ? <ChevronDown {...Ism} /> : <ChevronRight {...Ism} />}
               </button>
-              <span className="tree-folder-icon" aria-hidden>
-                <Folder {...Ifill} />
-              </span>
+              {open ? (
+                <FolderOpen {...Ism} className="tree-folder-icon" aria-hidden />
+              ) : (
+                <Folder {...Ism} className="tree-folder-icon" aria-hidden />
+              )}
               {renaming?.kind === "folder" && renaming.id === item.id ? (
-                <input
-                  ref={renameInputRef}
-                  className="tree-rename-input"
-                  value={renameDraft}
-                  onChange={(e) => setRenameDraft(e.target.value)}
-                  onBlur={() => void commitRename()}
-                  onClick={(e) => e.stopPropagation()}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      void commitRename();
-                    } else if (e.key === "Escape") {
-                      e.preventDefault();
-                      setRenaming(null);
-                    }
-                  }}
-                />
+                renameInput
               ) : (
                 <button
                   type="button"
-                  className="tree-folder-btn"
+                  className="tree-main"
                   onClick={() => {
                     setTreeAnchor({ kind: "folder", id: item.id });
                     setExpandedFolders((prev) => ({
@@ -5072,7 +4809,7 @@ function App() {
                     }));
                   }}
                 >
-                  <span className="tree-name folder-name">{item.name}</span>
+                  <span className="tree-name">{item.name}</span>
                 </button>
               )}
               <div
@@ -5082,28 +4819,24 @@ function App() {
                     : ""
                 }`}
               >
-                <button
-                  type="button"
-                  className="tree-action"
-                  data-tip="Add"
+                <IconButton
+                  label="Add"
                   onClick={(e) => {
                     e.stopPropagation();
                     openTreeMenu("folder", item.id, "add", e.currentTarget);
                   }}
                 >
                   <Plus {...Ism} />
-                </button>
-                <button
-                  type="button"
-                  className="tree-action"
-                  data-tip="More actions"
+                </IconButton>
+                <IconButton
+                  label="More actions"
                   onClick={(e) => {
                     e.stopPropagation();
                     openTreeMenu("folder", item.id, "more", e.currentTarget);
                   }}
                 >
                   <MoreHorizontal {...Ism} />
-                </button>
+                </IconButton>
               </div>
             </div>
             {open && (
@@ -5159,27 +4892,11 @@ function App() {
               {methodLabel(req.method)}
             </span>
             {reqRenaming ? (
-              <input
-                ref={renameInputRef}
-                className="tree-rename-input"
-                value={renameDraft}
-                onChange={(e) => setRenameDraft(e.target.value)}
-                onBlur={() => void commitRename()}
-                onClick={(e) => e.stopPropagation()}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    void commitRename();
-                  } else if (e.key === "Escape") {
-                    e.preventDefault();
-                    setRenaming(null);
-                  }
-                }}
-              />
+              renameInput
             ) : (
               <button
                 type="button"
-                className="tree-req-main"
+                className="tree-main"
                 onClick={() => {
                   setTreeAnchor({ kind: "request", id: req.id });
                   openRequest(req);
@@ -5191,17 +4908,15 @@ function App() {
             <div
               className={`tree-item-actions ${reqMenuOpen ? "open" : ""}`}
             >
-              <button
-                type="button"
-                className="tree-action"
-                data-tip="More actions"
+              <IconButton
+                label="More actions"
                 onClick={(e) => {
                   e.stopPropagation();
                   openTreeMenu("request", req.id, "more", e.currentTarget);
                 }}
               >
                 <MoreHorizontal {...Ism} />
-              </button>
+              </IconButton>
             </div>
           </div>
         </li>
@@ -5243,9 +4958,18 @@ function App() {
         searchLoading={searchLoading}
         onSearchOpen={(item) => void onSearchOpen(item)}
         onFocusSearch={() => void refreshSearchIndex()}
-        onOpenSettings={openSettings}
         onOpenWorkspaceSettings={openWorkspaceSettings}
-      />
+      >
+        <Select
+          className="env-picker"
+          label="Environment"
+          tip="Environment · Shift+Tab for the next one"
+          value={activeEnv?.id ?? ""}
+          options={activeEnvs.map((e) => ({ id: e.id, label: e.name }))}
+          onChange={(id) => void onEnvChange(id)}
+          placeholder="No environment"
+        />
+      </TitleBar>
       <div
         className="shell"
         ref={shellRef}
@@ -5255,196 +4979,153 @@ function App() {
           } as CSSProperties
         }
       >
-        <nav className="rail" aria-label="Primary">
+        <nav className="rail" aria-label="Main">
+          {(
+            [
+              ["collections", "Collections", Library],
+              ["environments", "Environments", Braces],
+              ["history", "History", History],
+            ] as const
+          ).map(([id, label, Icon]) => (
+            <button
+              key={id}
+              type="button"
+              aria-current={rail === id || undefined}
+              onClick={() => {
+                setRail(id);
+                if (id !== "history") return;
+                void refreshWorkspaceHistory();
+                void refreshSearchIndex();
+              }}
+            >
+              <Icon size={18} strokeWidth={1.75} aria-hidden />
+              {label}
+            </button>
+          ))}
           <button
             type="button"
-            className={rail === "collections" ? "active" : ""}
-            data-tip="Collections"
-            data-tip-side="right"
-            aria-label="Collections"
-            onClick={() => setRail("collections")}
+            className="rail-end"
+            aria-current={(!envViewId && selectedId === SETTINGS_ID) || undefined}
+            onClick={() => openSettings()}
           >
-            <span className="rail-icon">
-              <Library {...Imd} />
-            </span>
-          </button>
-          <button
-            type="button"
-            className={rail === "environments" ? "active" : ""}
-            data-tip="Environments"
-            data-tip-side="right"
-            aria-label="Environments"
-            onClick={() => setRail("environments")}
-          >
-            <span className="rail-icon">
-              <Braces {...Imd} />
-            </span>
-          </button>
-          <button
-            type="button"
-            className={rail === "history" ? "active" : ""}
-            data-tip="History"
-            data-tip-side="right"
-            aria-label="History"
-            onClick={() => {
-              setRail("history");
-              void refreshWorkspaceHistory();
-              void refreshSearchIndex();
-            }}
-          >
-            <span className="rail-icon">
-              <History {...Imd} />
-            </span>
+            <Settings size={18} strokeWidth={1.75} aria-hidden />
+            Settings
           </button>
         </nav>
 
         <aside className="sidebar">
           {rail === "collections" && (
             <>
-              <div className="sidebar-toolbar">
-                <div className="sidebar-toolbar-main">
-                  <div className="explorer-new-wrap" ref={newReqMenuRef}>
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => setNewReqMenuOpen((o) => !o)}
-                    >
-                      <Plus {...Ism} /> New
-                    </Button>
-                    {newReqMenuOpen && (
-                      <div className="explorer-menu explorer-menu-wide" role="menu">
-                        <button
-                          type="button"
-                          role="menuitem"
-                          onClick={() => void newRequest({ kind: "http" })}
-                          disabled={!collectionId}
-                        >
-                          <span className="explorer-menu-badge http">HTTP</span>
-                          HTTP request
-                        </button>
-                        <button
-                          type="button"
-                          role="menuitem"
-                          onClick={() => void newRequest({ kind: "websocket" })}
-                          disabled={!collectionId}
-                        >
-                          <span className="explorer-menu-badge ws">WS</span>
-                          WebSocket
-                        </button>
-                        <div className="explorer-menu-sep" />
-                        <button
-                          type="button"
-                          role="menuitem"
-                          onClick={() => {
-                            setNewReqMenuOpen(false);
-                            void newCollection();
-                          }}
-                        >
-                          <span className="explorer-menu-ico" aria-hidden>
-                            <Layers {...Ifill} />
-                          </span>
-                          Collection
-                        </button>
-                        <button
-                          type="button"
-                          role="menuitem"
-                          onClick={() => {
-                            setNewReqMenuOpen(false);
-                            void newEnvironment();
-                          }}
-                        >
-                          <span className="explorer-menu-ico" aria-hidden>
-                            <Braces {...I} />
-                          </span>
-                          Environment
-                        </button>
-                        <div className="explorer-menu-sep" />
-                        <button
-                          type="button"
-                          role="menuitem"
-                          disabled={!collectionId}
-                          onClick={() => {
-                            setNewReqMenuOpen(false);
-                            void exportOpenApi();
-                          }}
-                        >
-                          <span className="explorer-menu-ico" aria-hidden>
-                            <FileUp {...I} />
-                          </span>
-                          Export OpenAPI
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                  <button
-                    type="button"
-                    className="ui-btn ui-btn-secondary ui-btn-sm"
-                    data-tip="Import OpenAPI"
-                    disabled={!workspaceId}
-                    onClick={openImportModal}
+              <div className="sidebar-head">
+                <div className="explorer-new-wrap" ref={newReqMenuRef}>
+                  <Button
+                    size="sm"
+                    aria-haspopup="menu"
+                    aria-expanded={newReqMenuOpen}
+                    onClick={() => setNewReqMenuOpen((o) => !o)}
                   >
-                    Import
-                  </button>
-                </div>
-                <div className="explorer-actions">
-                  <button
-                    type="button"
-                    className="explorer-icon-btn"
-                    data-tip="New Folder…"
-                    disabled={!collectionId}
-                    onClick={() => void newFolder()}
-                  >
-                    <FolderPlus {...Imd} />
-                  </button>
-                  <button
-                    type="button"
-                    className="explorer-icon-btn"
-                    data-tip="Refresh Explorer"
-                    disabled={!workspaceId}
-                    onClick={() => void refreshExplorer()}
-                  >
-                    <RefreshCw {...Imd} />
-                  </button>
-                </div>
-              </div>
-              <div className="sidebar-search-row">
-                <div className="sidebar-search-wrap">
-                  <Search className="sidebar-search-ico" {...I} aria-hidden />
-                  <input
-                    className="sidebar-search"
-                    type="search"
-                    placeholder="Search"
-                    value={treeSearch}
-                    onChange={(e) => setTreeSearch(e.target.value)}
-                    aria-label="Search collections"
-                  />
-                  {treeSearch && (
-                    <button
-                      type="button"
-                      className="sidebar-search-clear"
-                      data-tip="Clear search"
-                      onClick={() => setTreeSearch("")}
-                    >
-                      <X {...Ism} />
-                    </button>
+                    <Plus {...Ism} /> New
+                  </Button>
+                  {newReqMenuOpen && (
+                    <Menu onClose={() => setNewReqMenuOpen(false)}>
+                      <MenuItem
+                        icon={<ArrowLeftRight {...Ism} />}
+                        shortcut="Ctrl+N"
+                        disabled={!collectionId}
+                        onClick={() => void newRequest({ kind: "http" })}
+                      >
+                        HTTP request
+                      </MenuItem>
+                      <MenuItem
+                        icon={<Unplug {...Ism} />}
+                        disabled={!collectionId}
+                        onClick={() => void newRequest({ kind: "websocket" })}
+                      >
+                        WebSocket
+                      </MenuItem>
+                      <MenuItem
+                        icon={<Folder {...Ism} />}
+                        disabled={!collectionId}
+                        onClick={() => {
+                          setNewReqMenuOpen(false);
+                          void newFolder();
+                        }}
+                      >
+                        Folder
+                      </MenuItem>
+                      <MenuSep />
+                      <MenuItem
+                        icon={<Library {...Ism} />}
+                        onClick={() => {
+                          setNewReqMenuOpen(false);
+                          void newCollection();
+                        }}
+                      >
+                        Collection
+                      </MenuItem>
+                      <MenuItem
+                        icon={<Braces {...Ism} />}
+                        onClick={() => {
+                          setNewReqMenuOpen(false);
+                          void newEnvironment();
+                        }}
+                      >
+                        Environment
+                      </MenuItem>
+                      <MenuSep />
+                      <MenuItem
+                        icon={<FileUp {...Ism} />}
+                        disabled={!collectionId}
+                        onClick={() => {
+                          setNewReqMenuOpen(false);
+                          void exportOpenApi();
+                        }}
+                      >
+                        Export OpenAPI
+                      </MenuItem>
+                    </Menu>
                   )}
                 </div>
-                <button
-                  type="button"
-                  className="explorer-icon-btn tree-toggle-btn"
-                  data-tip={anyFolderExpanded ? "Collapse all" : "Expand all"}
-                  aria-label={anyFolderExpanded ? "Collapse all" : "Expand all"}
+                <Button
+                  size="sm"
+                  data-tip="Import an OpenAPI file"
+                  disabled={!workspaceId}
+                  onClick={openImportModal}
+                >
+                  Import
+                </Button>
+                <span className="spacer" />
+                <IconButton
+                  label="Refresh"
+                  disabled={!workspaceId}
+                  onClick={() => void refreshExplorer()}
+                >
+                  <RefreshCw {...Ism} />
+                </IconButton>
+                <IconButton
+                  label={anyFolderExpanded ? "Collapse all" : "Expand all"}
                   disabled={!collectionId || folders.length === 0}
                   onClick={() =>
                     anyFolderExpanded ? collapseAllFolders() : expandAllFolders()
                   }
                 >
-                  {anyFolderExpanded ? (
-                    <ChevronUp {...Imd} />
-                  ) : (
-                    <ChevronDown {...Imd} />
-                  )}
-                </button>
+                  {anyFolderExpanded ? <ChevronsDownUp {...Ism} /> : <ChevronsUpDown {...Ism} />}
+                </IconButton>
+              </div>
+              <div className="sidebar-filter">
+                <input
+                  className="ui-input ui-input-sm"
+                  placeholder="Filter this list"
+                  value={treeSearch}
+                  onChange={(e) => setTreeSearch(e.target.value)}
+                  onKeyDown={(e) => e.key === "Escape" && setTreeSearch("")}
+                  aria-label="Filter collections"
+                />
+                {treeSearch && (
+                  <IconButton label="Clear filter" onClick={() => setTreeSearch("")}>
+                    <X {...Ism} />
+                  </IconButton>
+                )}
               </div>
               {collections.length === 0 ? (
                 <div className="empty-side">
@@ -5535,11 +5216,6 @@ function App() {
                               /* ignore */
                             }
                           }}
-                          data-tip={
-                            active
-                              ? "Drop here to move to collection root"
-                              : "Switch to this collection"
-                          }
                         >
                           <button
                             type="button"
@@ -5573,41 +5249,20 @@ function App() {
                               <ChevronRight {...Ism} />
                             )}
                           </button>
-                          <span className="tree-folder-icon col-icon" aria-hidden>
-                            <Layers {...Ifill} />
-                          </span>
                           {colRenaming ? (
-                            <input
-                              ref={renameInputRef}
-                              className="tree-rename-input"
-                              value={renameDraft}
-                              onChange={(e) => setRenameDraft(e.target.value)}
-                              onBlur={() => void commitRename()}
-                              onClick={(e) => e.stopPropagation()}
-                              onKeyDown={(e) => {
-                                if (e.key === "Enter") {
-                                  e.preventDefault();
-                                  void commitRename();
-                                } else if (e.key === "Escape") {
-                                  e.preventDefault();
-                                  setRenaming(null);
-                                }
-                              }}
-                            />
+                            renameInput
                           ) : (
-                            <span className="tree-name folder-name collection-name">
-                              {col.name}
-                            </span>
+                            <button type="button" className="tree-main">
+                              <span className="tree-name collection-name">{col.name}</span>
+                            </button>
                           )}
                           <div
                             className={`tree-item-actions ${
                               colMenuOpen ? "open" : ""
                             }`}
                           >
-                            <button
-                              type="button"
-                              className="tree-action"
-                              data-tip="Add"
+                            <IconButton
+                              label="Add"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 openTreeMenu(
@@ -5619,11 +5274,9 @@ function App() {
                               }}
                             >
                               <Plus {...Ism} />
-                            </button>
-                            <button
-                              type="button"
-                              className="tree-action"
-                              data-tip="More actions"
+                            </IconButton>
+                            <IconButton
+                              label="More actions"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 openTreeMenu(
@@ -5635,14 +5288,14 @@ function App() {
                               }}
                             >
                               <MoreHorizontal {...Ism} />
-                            </button>
+                            </IconButton>
                           </div>
                         </div>
                         {active && colOpen && (
                           <ul className="tree nested">
                             {requests.length === 0 && folders.length === 0 ? (
                               <li className="empty-side nested-empty">
-                                Empty — use + on the collection or New
+                                No requests yet. Use + to add one.
                               </li>
                             ) : (
                               renderTreeLevel(null)
@@ -5670,9 +5323,6 @@ function App() {
                   <Plus {...Ism} /> New
                 </Button>
               </div>
-              <div className="sidebar-banner">
-                Secrets stay on this device. Only keys sync later.
-              </div>
               <ul className="tree">
                 {envs.map((e) => {
                   const n = countEnvVars(e, envDrafts);
@@ -5682,7 +5332,7 @@ function App() {
                   <li key={e.id}>
                     <button
                       type="button"
-                      className={`tree-req env-row ${
+                      className={`tree-row env-row ${
                         envViewId === e.id ? "active" : ""
                       }`}
                       onClick={() => openEnvView(e.id)}
@@ -5699,13 +5349,12 @@ function App() {
                     >
                       <span
                         className={`env-active-slot${active ? " on" : ""}`}
-                        aria-hidden={!active}
-                        data-tip={active ? "Active" : undefined}
+                        role={active ? "img" : undefined}
+                        aria-label={active ? "Active environment" : undefined}
+                        data-tip={active ? "Active environment" : undefined}
                       />
-                      <span className="tree-name">
-                        {e.name}
-                        {e.isGlobal ? " · global" : ""}
-                      </span>
+                      <span className="tree-name">{e.name}</span>
+                      {e.isGlobal && <span className="muted">always on</span>}
                       <span className="env-row-trail">
                         <span
                           className={`env-dirty-slot${dirty ? " on" : ""}`}
@@ -5738,12 +5387,12 @@ function App() {
                   disabled={history.length === 0}
                   onClick={() => void clearWorkspaceHistory()}
                 >
-                  <Trash2 {...Ism} /> Clean up
+                  Clear
                 </Button>
               </div>
               <ul className="tree history-list">
                 {history.length === 0 && (
-                  <li className="empty-side">No history yet — send a request</li>
+                  <li className="empty-side">Requests you send show up here.</li>
                 )}
                 {groupHistory(history).map(([label, rows]) => (
                   <li key={label} className="history-group">
@@ -5787,26 +5436,16 @@ function App() {
                               </span>
                             </span>
                           </button>
-                          <button
-                            type="button"
+                          <IconButton
                             className="history-copy-id"
-                            data-tip={
-                              copiedHistId === h.id
-                                ? "Copied"
-                                : "Copy ID for MCP get_history"
-                            }
-                            aria-label="Copy history ID"
+                            label={copiedHistId === h.id ? "Copied" : "Copy ID for MCP get_history"}
                             onClick={(e) => {
                               e.stopPropagation();
                               void copyHistoryId(h.id);
                             }}
                           >
-                            {copiedHistId === h.id ? (
-                              "✓"
-                            ) : (
-                              <Copy {...Ism} />
-                            )}
-                          </button>
+                            {copiedHistId === h.id ? <Check {...Ism} /> : <Copy {...Ism} />}
+                          </IconButton>
                         </li>
                       ))}
                     </ul>
@@ -5823,7 +5462,7 @@ function App() {
           onDrag={(clientX) => {
             const shell = shellRef.current;
             if (!shell) return;
-            const left = shell.getBoundingClientRect().left + 48;
+            const left = shell.querySelector(".sidebar")!.getBoundingClientRect().left;
             const w = clampSidebar(clientX - left);
             sidebarWidthRef.current = w;
             shell.style.setProperty("--sidebar-w", `${w}px`);
@@ -5843,183 +5482,43 @@ function App() {
                 }
               }}
             >
-              {openTabs.map((id) => {
-                if (id === SETTINGS_ID) {
-                  return (
-                    <div
-                      key={id}
-                      className={`opentab env-tab ${
-                        !envViewId && selectedId === SETTINGS_ID ? "active" : ""
-                      }${tabDrag?.id === SETTINGS_ID ? " dragging" : ""}`}
-                      style={tabDragStyle(SETTINGS_ID)}
-                      {...stripTabPointer(SETTINGS_ID)}
-                      onClick={() => switchTab(SETTINGS_ID)}
-                      onContextMenu={(e) => {
-                        e.preventDefault();
-                        openTabMenu(SETTINGS_ID, e);
-                      }}
-                      onMouseDown={(e) => {
-                        if (e.button === 1) {
-                          e.preventDefault();
-                          closeTab(SETTINGS_ID);
-                        }
-                      }}
-                    >
-                      <span className="settings-tab-mark" aria-hidden>
-                        <Settings {...Ism} />
-                      </span>
-                      <span className="opentab-name">Settings</span>
-                      <button
-                        type="button"
-                        className="opentab-close"
-                        aria-label="Close settings"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          closeTab(SETTINGS_ID);
-                        }}
-                      >
-                        <X {...Ism} />
-                      </button>
-                    </div>
-                  );
-                }
-                const docColId = parseColdocTab(id);
-                if (docColId) {
-                  const col = collections.find((c) => c.id === docColId);
-                  return (
-                    <div
-                      key={id}
-                      className={`opentab env-tab ${
-                        !envViewId && selectedId === id ? "active" : ""
-                      }${tabDrag?.id === id ? " dragging" : ""}`}
-                      style={tabDragStyle(id)}
-                      {...stripTabPointer(id)}
-                      onClick={() => switchTab(id)}
-                      onContextMenu={(e) => {
-                        e.preventDefault();
-                        openTabMenu(id, e);
-                      }}
-                      onMouseDown={(e) => {
-                        if (e.button === 1) {
-                          e.preventDefault();
-                          closeTab(id);
-                        }
-                      }}
-                    >
-                      <span className="settings-tab-mark" aria-hidden>
-                        <BookOpen {...Ism} />
-                      </span>
-                      <span className="opentab-name">
-                        {col?.name ?? "Docs"}
-                      </span>
-                      <button
-                        type="button"
-                        className="opentab-close"
-                        aria-label="Close documentation"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          closeTab(id);
-                        }}
-                      >
-                        <X {...Ism} />
-                      </button>
-                    </div>
-                  );
-                }
-                const histId = parseHistTab(id);
-                if (histId) {
-                  const h =
-                    histCache[histId] ??
-                    history.find((x) => x.id === histId) ??
-                    requestHistory.find((x) => x.id === histId);
-                  return (
-                    <div
-                      key={id}
-                      className={`opentab env-tab ${
-                        !envViewId && selectedId === id ? "active" : ""
-                      }${tabDrag?.id === id ? " dragging" : ""}`}
-                      style={tabDragStyle(id)}
-                      {...stripTabPointer(id)}
-                      onClick={() => switchTab(id)}
-                      onContextMenu={(e) => {
-                        e.preventDefault();
-                        openTabMenu(id, e);
-                      }}
-                      onMouseDown={(e) => {
-                        if (e.button === 1) {
-                          e.preventDefault();
-                          closeTab(id);
-                        }
-                      }}
-                    >
-                      <span
-                        className="opentab-hist-mark"
-                        aria-hidden
-                        data-tip="History snapshot"
-                      >
-                        <History {...Ism} />
-                      </span>
-                      <span className={methodClass(h?.method ?? "GET")}>
-                        {methodLabel(h?.method ?? "GET")}
-                      </span>
-                      <span className="opentab-name">
-                        {h ? historyTitle(h, requestTitles) : "History"}
-                      </span>
-                      <button
-                        type="button"
-                        className="opentab-close"
-                        aria-label="Close history"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          closeTab(id);
-                        }}
-                      >
-                        <X {...Ism} />
-                      </button>
-                    </div>
-                  );
-                }
-                const cached = tabCache[id]?.draft;
-                const fromList = requests.find((r) => r.id === id);
-                const r =
-                  selectedId === id && draft ? draft : cached ?? fromList;
-                if (!r) return null;
+              {buildTabSearchItems().map((t) => {
+                const isEnv = t.kind === "env";
+                const close = () => (isEnv ? setEnvViewId(null) : closeTab(t.id));
                 return (
                   <div
-                    key={id}
-                    className={`opentab ${
-                      !envViewId && id === selectedId ? "active" : ""
-                    }${tabDrag?.id === id ? " dragging" : ""}`}
-                    style={tabDragStyle(id)}
-                    {...stripTabPointer(id)}
-                    onClick={() => switchTab(id)}
+                    key={t.id}
+                    className={`opentab ${t.active ? "active" : ""}${
+                      tabDrag?.id === t.id ? " dragging" : ""
+                    }`}
+                    style={isEnv ? undefined : tabDragStyle(t.id)}
+                    {...(isEnv ? {} : stripTabPointer(t.id))}
+                    onClick={() => pickTabSearch(t.id)}
                     onContextMenu={(e) => {
                       e.preventDefault();
-                      openTabMenu(id, e);
+                      openTabMenu(t.id, e);
                     }}
                     onMouseDown={(e) => {
                       if (e.button === 1) {
                         e.preventDefault();
-                        closeTab(id);
+                        close();
                       }
                     }}
                   >
-                    <span className={methodClass(r.method)}>{r.method}</span>
-                    <span className="opentab-name">{r.name || "Untitled"}</span>
-                    {tabDirty(id) && (
-                      <span
-                        className="opentab-dirty"
-                        data-tip="Unsaved changes"
-                        aria-label="Unsaved changes"
-                      />
+                    <TabMark kind={t.kind} method={t.method} />
+                    <button type="button" className="opentab-name">
+                      {t.name}
+                    </button>
+                    {t.dirty && (
+                      <span className="opentab-dirty" role="img" aria-label="Unsaved changes" />
                     )}
                     <button
                       type="button"
                       className="opentab-close"
-                      aria-label="Close tab"
+                      aria-label={`Close ${t.name}`}
                       onClick={(e) => {
                         e.stopPropagation();
-                        closeTab(id);
+                        close();
                       }}
                     >
                       <X {...Ism} />
@@ -6027,63 +5526,31 @@ function App() {
                   </div>
                 );
               })}
-              {viewingEnv && (
-                <div
-                  className={`opentab env-tab ${envViewId ? "active" : ""}`}
-                  onClick={() => openEnvView(viewingEnv.id)}
-                  onContextMenu={(e) => {
-                    e.preventDefault();
-                    openTabMenu(`env:${viewingEnv.id}`, e);
-                  }}
-                >
-                  <span className="env-tab-mark" aria-hidden>
-                    <Braces {...Ism} />
-                  </span>
-                  <span className="opentab-name">{viewingEnv.name}</span>
-                  <button
-                    type="button"
-                    className="opentab-close"
-                    aria-label="Close environment"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setEnvViewId(null);
-                    }}
-                  >
-                    <X {...Ism} />
-                  </button>
-                </div>
-              )}
-              <button
-                type="button"
+              <IconButton
                 className="opentab-add"
-                data-tip="New request"
+                label="New request · Ctrl+N"
                 onClick={() => void newRequest()}
               >
-                <Plus {...Imd} />
-              </button>
+                <Plus {...I} />
+              </IconButton>
             </div>
             <div className="opentabs-tools">
               <div className="tab-search" ref={tabSearchRef}>
-                <button
-                  type="button"
-                  className={`tab-search-btn ${tabSearchOpen ? "open" : ""}`}
-                  data-tip="Search tabs"
-                  aria-label="Search tabs"
+                <IconButton
+                  label="Search tabs · Ctrl+Shift+A"
+                  active={tabSearchOpen}
                   aria-expanded={tabSearchOpen}
                   onClick={() => openTabSearch()}
                 >
-                  <ChevronDown {...Ism} />
-                </button>
+                  <ChevronDown {...I} />
+                </IconButton>
                 {tabSearchOpen && (
                   <div className="tab-search-pop" role="dialog" aria-label="Search tabs">
-                    <div className="tab-search-head">
-                      <span>Search tabs</span>
-                      <span className="tab-search-keys">Ctrl+Shift+A</span>
-                    </div>
                     <input
                       ref={tabSearchInputRef}
-                      className="tab-search-input"
-                      placeholder="Search tabs"
+                      className="ui-input ui-input-sm"
+                      placeholder="Search open tabs"
+                      aria-label="Search open tabs"
                       value={tabSearchQuery}
                       onChange={(e) => {
                         setTabSearchQuery(e.target.value);
@@ -6148,37 +5615,7 @@ function App() {
                             onMouseEnter={() => setTabSearchIndex(i)}
                             onClick={() => pickTabSearch(t.id)}
                           >
-                            {t.kind === "settings" ? (
-                              <span className="settings-tab-mark" aria-hidden>
-                                <Settings {...Ism} />
-                              </span>
-                            ) : t.kind === "docs" ? (
-                              <span className="settings-tab-mark" aria-hidden>
-                                <BookOpen {...Ism} />
-                              </span>
-                            ) : t.kind === "history" ? (
-                              <>
-                                <span
-                                  className="opentab-hist-mark"
-                                  aria-hidden
-                                >
-                                  <History {...Ism} />
-                                </span>
-                                <span
-                                  className={methodClass(t.method ?? "GET")}
-                                >
-                                  {methodLabel(t.method ?? "GET")}
-                                </span>
-                              </>
-                            ) : t.kind === "env" ? (
-                              <span className="env-tab-mark" aria-hidden>
-                                <Braces {...Ism} />
-                              </span>
-                            ) : (
-                              <span className={methodClass(t.method!)}>
-                                {t.method}
-                              </span>
-                            )}
+                            <TabMark kind={t.kind} method={t.method} />
                             <span className="opentab-name">{t.name}</span>
                             {t.dirty && (
                               <span
@@ -6194,14 +5631,6 @@ function App() {
                   </div>
                 )}
               </div>
-              <Select
-                className="opentabs-env env-picker"
-                tip="Environment"
-                value={activeEnv?.id ?? ""}
-                options={activeEnvs.map((e) => ({ id: e.id, label: e.name }))}
-                onChange={(id) => void onEnvChange(id)}
-                placeholder="No environment"
-              />
             </div>
           </div>
 
@@ -6221,10 +5650,10 @@ function App() {
                     </span>
                   </button>
                   {viewingEnv.isGlobal && (
-                    <span className="env-view-badge">Global</span>
+                    <span className="ui-badge">Always on</span>
                   )}
                   {!viewingEnv.isGlobal && viewingEnv.isActive && (
-                    <span className="env-view-badge active">Active</span>
+                    <span className="ui-badge ok">Active</span>
                   )}
                 </div>
                 <div className="env-view-actions">
@@ -6234,7 +5663,7 @@ function App() {
                       variant="secondary"
                       onClick={() => void onEnvChange(viewingEnv.id)}
                     >
-                      Use
+                      Make active
                     </Button>
                   )}
                   <Button
@@ -6242,13 +5671,13 @@ function App() {
                     variant="secondary"
                     onClick={() => openEnvSync(viewingEnv.id)}
                     disabled={envs.length < 2}
-                    data-tip="Copy selected variables from another environment"
+                    data-tip="Choose variables to copy between environments"
                   >
-                    Sync vars
+                    Copy from another
                   </Button>
                   <Button
                     size="sm"
-                    variant="danger"
+                    variant="ghost"
                     onClick={() => void clearEnvVars(viewingEnv)}
                   >
                     Delete all
@@ -6262,14 +5691,15 @@ function App() {
                   </Button>
                 </div>
               </div>
-              <p className="env-view-hint">
-                Secrets stay on this device. Use {"{{var}}"} in URLs, params, headers,
-                body, and auth — hover a token to view or edit.
+              <p className="pane-hint">
+                Write <code>{"{{name}}"}</code> in a URL, header, body or auth field to use a
+                variable. Values stay on this device.
               </p>
               <div className="env-view-tools">
                 <input
-                  className="ui-input env-var-search"
-                  placeholder="Search variables"
+                  className="ui-input ui-input-sm env-var-search"
+                  placeholder="Filter variables"
+                  aria-label="Filter variables"
                   value={envVarFilter}
                   onChange={(e) => setEnvVarFilter(e.target.value)}
                 />
@@ -6453,7 +5883,6 @@ function App() {
                     </button>
                   )
                 }
-                resolvedUrl={resolvedUrl}
                 method={draft.method}
                 onMethodChange={(method) => setDraft({ ...draft, method })}
                 url={urlBarValue}
@@ -6475,20 +5904,21 @@ function App() {
                 }
                 onSaveVar={saveEnvVar}
                 onOpenEnv={(id) => openEnvView(id)}
+                send={
+                  <Button
+                    variant="primary"
+                    className="send"
+                    data-tip="Ctrl+Enter"
+                    onClick={() => void send()}
+                    disabled={sending}
+                  >
+                    {sending ? "Sending…" : "Send"}
+                  </Button>
+                }
                 actions={
-                  <>
-                    <Button
-                      variant="primary"
-                      className="send"
-                      onClick={() => void send()}
-                      disabled={sending}
-                    >
-                      {sending ? "…" : "Send"}
-                    </Button>
-                    <Button variant="secondary" onClick={() => void save()}>
-                      Save
-                    </Button>
-                  </>
+                  <Button data-tip="Ctrl+S" onClick={() => void save()}>
+                    Save
+                  </Button>
                 }
               />
 
@@ -6527,72 +5957,52 @@ function App() {
                 }
               >
                 <div className="request-pane">
-                  <div className="section-tabs">
-                    {(
-                      [
-                        ["overview", "Overview"],
-                        ["params", "Params"],
-                        ["headers", `Headers${headerCount ? ` (${headerCount})` : ""}`],
-                        ["body", "Body"],
-                        ["auth", "Auth"],
-                        ["extract", "Extract"],
-                        ["tests", "Tests"],
-                        ["scripts", "Scripts"],
-                      ] as [ReqTab, string][]
-                    ).map(([id, label]) => (
-                      <button
-                        key={id}
-                        type="button"
-                        className={reqTab === id ? "active" : ""}
-                        onClick={() => setReqTab(id)}
-                      >
-                        {label}
-                        {id === "overview" && (draft.description ?? "").trim() ? (
-                          <span className="dot" />
-                        ) : null}
-                        {id === "body" && bodyHasContent ? (
-                          <span className="dot" />
-                        ) : null}
-                        {id === "auth" &&
-                        (authType === "inherit" ? (inheritedAuth?.authType ?? "none") : authType) !==
-                          "none" ? (
-                          <span className="dot" />
-                        ) : null}
-                        {id === "extract" &&
-                        parsePairs(draft.extractorsJson ?? "[]").some((p) => p.key.trim()) ? (
-                          <span className="dot" />
-                        ) : null}
-                        {id === "tests" &&
-                        parsePairs(draft.testsJson ?? "[]").some((p) => p.key.trim()) ? (
-                          <span className="dot" />
-                        ) : null}
-                        {id === "scripts" && SCRIPT_FIELDS.some((f) => draft[f.id]?.trim()) ? (
-                          <span className="dot" />
-                        ) : null}
-                      </button>
-                    ))}
-                  </div>
+                  <Tabs
+                    label="Request"
+                    value={reqTab}
+                    onChange={setReqTab}
+                    items={[
+                      { id: "params", label: "Params", note: pairCount(query) },
+                      { id: "headers", label: "Headers", note: headerCount },
+                      { id: "body", label: "Body", note: bodyHasContent && DOT },
+                      {
+                        id: "auth",
+                        label: "Auth",
+                        note:
+                          (authType === "inherit"
+                            ? (inheritedAuth?.authType ?? "none")
+                            : authType) !== "none" && DOT,
+                      },
+                      {
+                        id: "scripts",
+                        label: "Scripts",
+                        note: SCRIPT_FIELDS.filter((f) => draft[f.id]?.trim()).length,
+                      },
+                      {
+                        id: "tests",
+                        label: "Tests",
+                        note:
+                          pairCount(parsePairs(draft.testsJson ?? "[]")) +
+                          pairCount(parsePairs(draft.extractorsJson ?? "[]")),
+                      },
+                      {
+                        id: "overview",
+                        label: "Docs",
+                        note: (draft.description ?? "").trim() && DOT,
+                      },
+                    ]}
+                  />
 
                   <div className="section-body">
                     {reqTab === "overview" && (
                       <DocArticle
                         key={draft.id}
                         title={draft.name || "Untitled"}
-                        meta={
-                          <div className="doc-url">
-                            <span className={methodClass(draft.method)}>
-                              {draft.method}
-                            </span>
-                            <span className="doc-url-text">
-                              {resolvedUrl || composedUrl}
-                            </span>
-                          </div>
-                        }
                         value={draft.description ?? ""}
                         onChange={(description) =>
                           setDraft({ ...draft, description })
                         }
-                        placeholder="Document this request — Markdown supported. Exports as the OpenAPI operation description."
+                        placeholder="Describe this request in Markdown. It is exported as the OpenAPI operation description."
                         emptyHint="Document this request…"
                       />
                     )}
@@ -6609,7 +6019,7 @@ function App() {
                         </div>
                         {pathPairs.length > 0 && (
                           <div className="params-block">
-                            <div className="params-label">Path variables</div>
+                            <h3 className="pane-title">Path variables</h3>
                             <PairTable
                               pairs={pathPairs}
                               onChange={setPathPairs}
@@ -6642,7 +6052,7 @@ function App() {
                     )}
                     {reqTab === "headers" && (
                       <div className="auto-headers">
-                        <div className="params-label">Sent automatically</div>
+                        <h3 className="pane-title">Sent automatically</h3>
                         {autoHeaders({
                           headers,
                           bodyType: asBodyType(draft.bodyType),
@@ -6671,22 +6081,15 @@ function App() {
                     )}
                     {reqTab === "body" && (
                       <div className="body-pane">
-                        <div className="body-type-bar" role="radiogroup" aria-label="Body type">
-                          {BODY_TYPE_OPTIONS.map((opt) => (
-                            <label key={opt.id} className="body-type-opt">
-                              <input
-                                type="radio"
-                                name="body-type"
-                                checked={bodyType === opt.id}
-                                onChange={() => setBodyType(opt.id)}
-                              />
-                              {opt.label}
-                            </label>
-                          ))}
-                        </div>
+                        <Segmented
+                          label="Body type"
+                          value={bodyType}
+                          options={BODY_TYPE_OPTIONS}
+                          onChange={setBodyType}
+                        />
                         {bodyType === "none" && (
                           <div className="body-empty muted">
-                            This request does not have a body
+                            No body is sent with this request.
                           </div>
                         )}
                         {(bodyType === "json" || bodyType === "text") && (
@@ -6720,7 +6123,7 @@ function App() {
                     {reqTab === "auth" && (
                       <div className="auth-pane">
                         <div className="auth-row">
-                          <label className="auth-label">Authorization type</label>
+                          <span className="ui-label">Type</span>
                           <Select
                             className="auth-type-select"
                             value={authType}
@@ -6732,15 +6135,10 @@ function App() {
                           />
                         </div>
                         {authType === "none" && (
-                          <div className="auth-empty">
-                            <p>No authorization type selected for this request</p>
-                            <p className="muted">
-                              Select an authorization type above
-                            </p>
-                          </div>
+                          <p className="pane-hint">This request is sent without authorization.</p>
                         )}
                         {authType === "inherit" && (
-                          <div className="auth-empty">
+                          <div className="auth-inherit">
                             <p>
                               {inheritedAuth?.authType && inheritedAuth.authType !== "none"
                                 ? `Using ${authTypeLabel(inheritedAuth.authType)} from “${inheritedAuth.source}”`
@@ -6748,6 +6146,7 @@ function App() {
                             </p>
                             {inheritedAuth?.sourceId && (
                               <Button
+                                size="sm"
                                 onClick={() =>
                                   void openParentAuth(
                                     inheritedAuth.sourceKind as ParentAuthKind,
@@ -6769,17 +6168,36 @@ function App() {
                         />
                       </div>
                     )}
-                    {reqTab === "extract" && (
+                    {reqTab === "tests" && (
                       <div className="params-stack">
-                        <p className="muted" style={{ margin: "0 0 8px", fontSize: 12 }}>
-                          After Send, write response JSON into the active environment
-                          (same enable checkbox as Params / Headers — uncheck to skip,
-                          row stays). Variable ← JSONPath, e.g. bookingId ← $.data.id.
-                        </p>
-                        <div className="params-block">
-                          <div className="params-label">
-                            Variable → JSONPath
-                          </div>
+                        <section>
+                          <h3 className="pane-title">Checks</h3>
+                          <p className="pane-hint">
+                            Run after every send. Check <code>status</code>, <code>time</code> (ms),{" "}
+                            <code>body</code>, <code>header Content-Type</code> or a path like{" "}
+                            <code>$.data.id</code>. Expect <code>200</code>, <code>!= x</code>,{" "}
+                            <code>&lt; 500</code>, <code>contains x</code>, <code>exists</code> or{" "}
+                            <code>missing</code>.
+                          </p>
+                          <PairTable
+                            pairs={parsePairs(draft.testsJson ?? "[]")}
+                            onChange={(pairs) =>
+                              setDraft({ ...draft, testsJson: JSON.stringify(pairs) })
+                            }
+                            keyLabel="Check"
+                            valueLabel="Expected"
+                            keySuggestions={TEST_KEYS}
+                            envHover={envHover}
+                            tools
+                          />
+                        </section>
+                        <section>
+                          <h3 className="pane-title">Save values</h3>
+                          <p className="pane-hint">
+                            Copy a value from the JSON response into the active environment, so the
+                            next request can use it. Example: <code>orderId</code> from{" "}
+                            <code>$.data.id</code>.
+                          </p>
                           <PairTable
                             pairs={parsePairs(draft.extractorsJson ?? "[]")}
                             onChange={(pairs) =>
@@ -6790,55 +6208,26 @@ function App() {
                               })
                             }
                             keyLabel="Variable"
+                            valueLabel="JSONPath"
                             tools
                           />
-                        </div>
-                      </div>
-                    )}
-                    {reqTab === "tests" && (
-                      <div className="params-stack">
-                        <p className="muted" style={{ margin: "0 0 8px", fontSize: 12 }}>
-                          Checked after every Send. Check <code>status</code>,{" "}
-                          <code>time</code> (ms), <code>body</code>,{" "}
-                          <code>header Content-Type</code> or a JSON path like{" "}
-                          <code>$.data.id</code>. Expect a value such as{" "}
-                          <code>200</code>, or <code>!= x</code>, <code>&lt; 500</code>,{" "}
-                          <code>contains x</code>, <code>exists</code>,{" "}
-                          <code>missing</code>.
-                        </p>
-                        <div className="params-block">
-                          <div className="params-label">Check → Expected</div>
-                          <PairTable
-                            pairs={parsePairs(draft.testsJson ?? "[]")}
-                            onChange={(pairs) =>
-                              setDraft({ ...draft, testsJson: JSON.stringify(pairs) })
-                            }
-                            keyLabel="Check"
-                            keySuggestions={TEST_KEYS}
-                            envHover={envHover}
-                            tools
-                          />
-                        </div>
+                        </section>
                       </div>
                     )}
                     {reqTab === "scripts" &&
                       SCRIPT_FIELDS.filter((f) => f.id === scriptField).map((f) => (
                         <div key={f.id} className="body-pane">
-                          <div className="body-type-bar" role="radiogroup" aria-label="Script">
-                            {SCRIPT_FIELDS.map((opt) => (
-                              <label key={opt.id} className="body-type-opt">
-                                <input
-                                  type="radio"
-                                  name="script-field"
-                                  checked={scriptField === opt.id}
-                                  onChange={() => setScriptField(opt.id)}
-                                />
-                                {opt.label}
-                                {draft[opt.id]?.trim() ? <span className="dot" /> : null}
-                              </label>
-                            ))}
-                          </div>
-                          <p className="muted" style={{ margin: 0, fontSize: 12 }}>
+                          <Segmented
+                            label="Script"
+                            value={scriptField}
+                            options={SCRIPT_FIELDS.map((o) => ({
+                              id: o.id,
+                              label: o.label,
+                              mark: !!draft[o.id]?.trim(),
+                            }))}
+                            onChange={setScriptField}
+                          />
+                          <p className="pane-hint">
                             {f.hint} JavaScript with <code>inpost.*</code>; <code>pm.*</code> works too.
                           </p>
                           <div className="editor-fill">
@@ -6877,253 +6266,87 @@ function App() {
 
                 <div className="response-pane">
                   <div className="response-top">
-                    <div className="section-tabs">
-                      <button
-                        type="button"
-                        className={resTab === "body" ? "active" : ""}
-                        onClick={() => setResTab("body")}
-                      >
-                        Body
-                      </button>
-                      <button
-                        type="button"
-                        className={resTab === "headers" ? "active" : ""}
-                        onClick={() => setResTab("headers")}
-                      >
-                        Headers
-                        {result ? ` (${result.headers.length})` : ""}
-                      </button>
-                      {result?.tests?.length ? (
-                        <button
-                          type="button"
-                          className={resTab === "tests" ? "active" : ""}
-                          onClick={() => setResTab("tests")}
-                        >
-                          Tests{" "}
-                          <span
-                            className={`test-count ${
-                              result.tests.every((t) => t.passed) ? "ok" : "bad"
-                            }`}
-                          >
-                            {result.tests.filter((t) => t.passed).length}/
-                            {result.tests.length}
-                          </span>
-                        </button>
-                      ) : null}
-                      {result?.console?.length ? (
-                        <button
-                          type="button"
-                          className={resTab === "console" ? "active" : ""}
-                          onClick={() => setResTab("console")}
-                        >
-                          Console ({result.console.length})
-                        </button>
-                      ) : null}
-                      <button
-                        type="button"
-                        className={resTab === "history" ? "active" : ""}
-                        onClick={() => {
-                          setResTab("history");
-                          if (selectedId) void refreshRequestHistory(selectedId);
-                        }}
-                      >
-                        History
-                        {requestHistory.length
-                          ? ` (${requestHistory.length})`
-                          : ""}
-                      </button>
-                      <button
-                        type="button"
-                        className={resTab === "examples" ? "active" : ""}
-                        onClick={() => setResTab("examples")}
-                      >
-                        Examples
-                        {examples.length ? ` (${examples.length})` : ""}
-                      </button>
-                    </div>
+                    <Tabs
+                      label="Response"
+                      value={resTab}
+                      onChange={(id) => {
+                        setResTab(id);
+                        if (id === "history") void refreshRequestHistory(selectedId);
+                      }}
+                      items={[
+                        { id: "body", label: "Body" },
+                        { id: "headers", label: "Headers", note: result?.headers.length },
+                        ...(result?.tests?.length
+                          ? [
+                              {
+                                id: "tests" as const,
+                                label: "Tests",
+                                note: `${result.tests.filter((t) => t.passed).length}/${result.tests.length}`,
+                                tone: result.tests.every((t) => t.passed)
+                                  ? ("ok" as const)
+                                  : ("bad" as const),
+                              },
+                            ]
+                          : []),
+                        ...(result?.console?.length
+                          ? [
+                              {
+                                id: "console" as const,
+                                label: "Console",
+                                note: result.console.length,
+                              },
+                            ]
+                          : []),
+                        { id: "history", label: "History", note: requestHistory.length },
+                        { id: "examples", label: "Examples", note: examples.length },
+                      ]}
+                    />
                     <div className="response-actions">
                       {result && (
-                        <div className="meta">
-                          <span
-                            className={`status ${result.status < 400 ? "ok" : "bad"}`}
-                          >
-                            {result.status} {result.statusText}
-                          </span>
-                          <span>{result.elapsedMs} ms</span>
-                          <span>{responseSize}</span>
-                        </div>
+                        <ResponseMeta
+                          status={result.status}
+                          statusText={result.statusText}
+                          elapsedMs={result.elapsedMs}
+                          size={responseSize}
+                        />
                       )}
-                      <button
-                        type="button"
-                        className="hist-ico-btn"
-                        data-tip="Save response as example"
-                        aria-label="Save response as example"
+                      <IconButton
+                        label="Save response as example"
                         disabled={!savableId}
-                        onClick={() =>
-                          void saveExample().catch((e) => setError(String(e)))
-                        }
+                        onClick={() => void saveExample().catch((e) => setError(String(e)))}
                       >
                         <BookmarkPlus {...I} />
-                      </button>
-                      <div className="req-history-wrap" ref={historyPopRef}>
-                        <button
-                          type="button"
-                          className={`hist-ico-btn ${historyOpen ? "active" : ""}`}
-                          data-tip="Response history for this request"
-                          disabled={!selectedId}
-                          onClick={() => {
-                            setHistoryOpen((v) => !v);
-                            if (selectedId)
-                              void refreshRequestHistory(selectedId);
-                          }}
-                        >
-                          <History {...I} />
-                        </button>
-                        {historyOpen && (
-                          <div className="req-history-pop">
-                            <div className="req-history-pop-head">
-                              <strong>History</strong>
-                              <button
-                                type="button"
-                                className="ui-btn ui-btn-ghost ui-btn-sm"
-                                disabled={!selectedId || requestHistory.length === 0}
-                                onClick={() => {
-                                  void (async () => {
-                                    if (!selectedId) return;
-                                    const ok = await dialogs.confirm({
-                                      title: "Clear request history?",
-                                      message:
-                                        "Delete this request’s past runs. Saved examples stay.",
-                                      confirmLabel: "Delete all",
-                                      danger: true,
-                                    });
-                                    if (!ok) return;
-                                    await invoke("clear_request_history", {
-                                      requestId: selectedId,
-                                    });
-                                    setRequestHistory([]);
-                                    await refreshWorkspaceHistory();
-                                  })();
-                                }}
-                              >
-                                Delete all
-                              </button>
-                            </div>
-                            {requestHistory.length === 0 ? (
-                              <div className="req-history-empty">
-                                No recent responses for this request
-                              </div>
-                            ) : (
-                              <ul className="req-history-list">
-                                {groupHistory(requestHistory).map(
-                                  ([label, rows]) => (
-                                    <li key={label}>
-                                      <div className="history-group-label">
-                                        {label}
-                                      </div>
-                                      {rows.map((h) => (
-                                        <div
-                                          key={h.id}
-                                          className="req-history-row"
-                                        >
-                                          <button
-                                            type="button"
-                                            className={`req-history-item ${
-                                              viewingHistoryId === h.id
-                                                ? "current"
-                                                : ""
-                                            }`}
-                                            onClick={() => {
-                                              applyHistoryEntry(h);
-                                              setHistoryOpen(false);
-                                            }}
-                                          >
-                                            <span
-                                              className={
-                                                h.error
-                                                  ? "bad"
-                                                  : (h.status ?? 0) < 400
-                                                    ? "ok"
-                                                    : "bad"
-                                              }
-                                            >
-                                              {historyMeta(h)}
-                                            </span>
-                                            {viewingHistoryId === h.id && (
-                                              <span className="req-history-check">
-                                                ✓
-                                              </span>
-                                            )}
-                                          </button>
-                                          <button
-                                            type="button"
-                                            className="req-history-popout"
-                                            data-tip="Open full snapshot"
-                                            aria-label="Open full snapshot"
-                                            onClick={(e) => {
-                                              e.stopPropagation();
-                                              openHistoryTab(h);
-                                              setHistoryOpen(false);
-                                            }}
-                                          >
-                                            <ExternalLink {...Ism} />
-                                          </button>
-                                        </div>
-                                      ))}
-                                    </li>
-                                  ),
-                                )}
-                              </ul>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                      <button
-                        type="button"
-                        className="dock-btn"
-                        data-tip={
-                          layoutDock === "right"
-                            ? "Dock to bottom"
-                            : "Dock to right"
-                        }
-                        aria-label={
-                          layoutDock === "right"
-                            ? "Dock to bottom"
-                            : "Dock to right"
-                        }
-                        onClick={() =>
-                          applyDock(layoutDock === "right" ? "bottom" : "right")
-                        }
+                      </IconButton>
+                      <IconButton
+                        label={layoutDock === "right" ? "Dock to bottom" : "Dock to right"}
+                        onClick={() => applyDock(layoutDock === "right" ? "bottom" : "right")}
                       >
-                        <span
-                          className={`dock-ico ${
-                            layoutDock === "right" ? "dock-bottom" : "dock-right"
-                          }`}
-                        />
-                      </button>
+                        {layoutDock === "right" ? <PanelBottom {...I} /> : <PanelRight {...I} />}
+                      </IconButton>
                     </div>
                   </div>
+                  {sending && <div className="progress" role="status" aria-label="Sending request" />}
 
                   {!result && !error && resTab !== "history" && resTab !== "examples" && (
                     <div className="empty-response">
-                      <div className="empty-illustration">⇄</div>
-                      <h3>No response yet</h3>
-                      <ul className="shortcuts">
-                        {SHORTCUTS.map((s) => (
-                          <li key={s.action}>
-                            {s.keys.map((k) => (
-                              <kbd key={k}>{k}</kbd>
-                            ))}{" "}
-                            {s.label}
-                          </li>
-                        ))}
-                      </ul>
+                      <p>{sending ? "Waiting for the response…" : "Send the request to see its response here."}</p>
+                      {!sending && (
+                        <ul className="shortcuts">
+                          {SHORTCUTS.filter((s) =>
+                            ["send", "focusUrl", "search"].includes(s.action),
+                          ).map((s) => (
+                            <li key={s.action}>
+                              {s.label} <Kbd keys={s.keys} />
+                            </li>
+                          ))}
+                        </ul>
+                      )}
                     </div>
                   )}
 
                   {error && resTab !== "history" && resTab !== "examples" && (
-                    <div className="error-panel">
-                      <h3>Request error — no response received</h3>
+                    <div className="error-panel" role="alert">
+                      <h3>No response received</h3>
                       <pre>{error}</pre>
                     </div>
                   )}
@@ -7180,8 +6403,8 @@ function App() {
                       </div>
                       {examples.length === 0 ? (
                         <div className="req-history-empty">
-                          No examples yet. Send the request, then use the
-                          bookmark button above to save its response.
+                          No examples yet. Send the request, then save its response with the
+                          bookmark button above.
                         </div>
                       ) : (
                         <ul className="req-history-list res-history-list">
@@ -7201,20 +6424,14 @@ function App() {
                                   {historyMeta(ex)}
                                 </span>
                               </button>
-                              <button
-                                type="button"
-                                className="req-history-popout"
-                                data-tip="Open full snapshot"
-                                aria-label={`Open ${ex.exampleName}`}
+                              <IconButton
+                                label="Open full snapshot"
                                 onClick={() => openHistoryTab(ex)}
                               >
                                 <ExternalLink {...Ism} />
-                              </button>
-                              <button
-                                type="button"
-                                className="req-history-popout"
-                                data-tip="Delete example"
-                                aria-label={`Delete ${ex.exampleName}`}
+                              </IconButton>
+                              <IconButton
+                                label="Delete example"
                                 onClick={() =>
                                   void deleteExample(ex).catch((e) =>
                                     setError(String(e)),
@@ -7222,7 +6439,7 @@ function App() {
                                 }
                               >
                                 <Trash2 {...Ism} />
-                              </button>
+                              </IconButton>
                             </li>
                           ))}
                         </ul>
@@ -7234,9 +6451,9 @@ function App() {
                     <div className="res-history-tab">
                       <div className="res-history-head">
                         <span className="muted">Past responses for this request</span>
-                        <button
-                          type="button"
-                          className="ui-btn ui-btn-ghost ui-btn-sm"
+                        <Button
+                          size="sm"
+                          variant="ghost"
                           disabled={!selectedId || requestHistory.length === 0}
                           onClick={() => {
                             void (async () => {
@@ -7258,11 +6475,11 @@ function App() {
                           }}
                         >
                           Delete all
-                        </button>
+                        </Button>
                       </div>
                       {requestHistory.length === 0 ? (
                         <div className="req-history-empty">
-                          No recent responses for this request
+                          This request hasn’t been sent yet.
                         </div>
                       ) : (
                         <ul className="req-history-list res-history-list">
@@ -7293,18 +6510,15 @@ function App() {
                                       {h.url}
                                     </span>
                                     {viewingHistoryId === h.id && (
-                                      <span className="req-history-check">✓</span>
+                                      <Check {...Ism} aria-label="Shown now" />
                                     )}
                                   </button>
-                                  <button
-                                    type="button"
-                                    className="req-history-popout"
-                                    data-tip="Open full snapshot"
-                                    aria-label="Open full snapshot"
+                                  <IconButton
+                                    label="Open full snapshot"
                                     onClick={() => openHistoryTab(h)}
                                   >
                                     <ExternalLink {...Ism} />
-                                  </button>
+                                  </IconButton>
                                 </div>
                               ))}
                             </li>
@@ -7323,16 +6537,14 @@ function App() {
 
       {treeMenu &&
         createPortal(
-          <div
-            className="explorer-menu tree-row-menu-fixed"
-            role="menu"
+          <Menu
+            className="ui-menu-fixed tree-row-menu-fixed"
             style={{ top: treeMenu.top, left: treeMenu.left }}
+            onClose={() => setTreeMenu(null)}
           >
             {treeMenu.kind === "add" ? (
               <>
-                <button
-                  type="button"
-                  role="menuitem"
+                <MenuItem icon={<ArrowLeftRight {...Ism} />}
                   onClick={() => {
                     const id = treeMenu.id;
                     const target = treeMenu.target;
@@ -7348,12 +6560,9 @@ function App() {
                     }
                   }}
                 >
-                  <span className="explorer-menu-badge http">HTTP</span>
                   HTTP request
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
+                </MenuItem>
+                <MenuItem icon={<Unplug {...Ism} />}
                   onClick={() => {
                     const id = treeMenu.id;
                     const target = treeMenu.target;
@@ -7369,13 +6578,10 @@ function App() {
                     }
                   }}
                 >
-                  <span className="explorer-menu-badge ws">WS</span>
                   WebSocket
-                </button>
-                <div className="explorer-menu-sep" />
-                <button
-                  type="button"
-                  role="menuitem"
+                </MenuItem>
+                <MenuSep />
+                <MenuItem icon={<Folder {...Ism} />}
                   onClick={() => {
                     const id = treeMenu.id;
                     const target = treeMenu.target;
@@ -7387,17 +6593,12 @@ function App() {
                     }
                   }}
                 >
-                  <span className="explorer-menu-ico" aria-hidden>
-                    <Folder {...Ifill} />
-                  </span>
                   Folder
-                </button>
+                </MenuItem>
               </>
             ) : treeMenu.target === "collection" ? (
               <>
-                <button
-                  type="button"
-                  role="menuitem"
+                <MenuItem icon={<Play {...Ism} />}
                   disabled={runBusy}
                   onClick={() => {
                     const id = treeMenu.id;
@@ -7406,10 +6607,8 @@ function App() {
                   }}
                 >
                   Run collection
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
+                </MenuItem>
+                <MenuItem icon={<KeyRound {...Ism} />}
                   onClick={() => {
                     const c = collections.find((x) => x.id === treeMenu.id);
                     setTreeMenu(null);
@@ -7417,11 +6616,9 @@ function App() {
                   }}
                 >
                   Authorization…
-                </button>
-                <div className="explorer-menu-sep" />
-                <button
-                  type="button"
-                  role="menuitem"
+                </MenuItem>
+                <MenuSep />
+                <MenuItem icon={<Pencil {...Ism} />}
                   onClick={() => {
                     const c = collections.find((x) => x.id === treeMenu.id);
                     if (c) startRename("collection", c.id, c.name);
@@ -7429,51 +6626,37 @@ function App() {
                   }}
                 >
                   Rename
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
+                </MenuItem>
+                <MenuItem icon={<BookOpen {...Ism} />}
                   onClick={() => {
                     const id = treeMenu.id;
                     setTreeMenu(null);
                     openCollectionDocs(id);
                   }}
                 >
-                  <span className="explorer-menu-ico" aria-hidden>
-                    <BookOpen {...I} />
-                  </span>
                   Documentation
-                </button>
-                <div className="explorer-menu-sep" />
-                <button
-                  type="button"
-                  role="menuitem"
+                </MenuItem>
+                <MenuSep />
+                <MenuItem icon={<FileUp {...Ism} />}
                   onClick={() => {
                     const id = treeMenu.id;
                     setTreeMenu(null);
                     void exportOpenApi(id);
                   }}
                 >
-                  <span className="explorer-menu-ico" aria-hidden>
-                    <FileUp {...I} />
-                  </span>
                   Export as OpenAPI 3.0
-                </button>
-                <div className="explorer-menu-sep" />
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="danger"
+                </MenuItem>
+                <MenuSep />
+                <MenuItem icon={<Trash2 {...Ism} />}
+                  danger
                   onClick={() => void removeCollection(treeMenu.id)}
                 >
                   Delete
-                </button>
+                </MenuItem>
               </>
             ) : treeMenu.target === "folder" ? (
               <>
-                <button
-                  type="button"
-                  role="menuitem"
+                <MenuItem icon={<Play {...Ism} />}
                   disabled={runBusy}
                   onClick={() => {
                     const id = treeMenu.id;
@@ -7482,10 +6665,8 @@ function App() {
                   }}
                 >
                   Run folder
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
+                </MenuItem>
+                <MenuItem icon={<KeyRound {...Ism} />}
                   onClick={() => {
                     const f = folders.find((x) => x.id === treeMenu.id);
                     setTreeMenu(null);
@@ -7493,11 +6674,9 @@ function App() {
                   }}
                 >
                   Authorization…
-                </button>
-                <div className="explorer-menu-sep" />
-                <button
-                  type="button"
-                  role="menuitem"
+                </MenuItem>
+                <MenuSep />
+                <MenuItem icon={<Pencil {...Ism} />}
                   onClick={() => {
                     const f = folders.find((x) => x.id === treeMenu.id);
                     if (f) startRename("folder", f.id, f.name);
@@ -7505,22 +6684,18 @@ function App() {
                   }}
                 >
                   Rename
-                </button>
-                <div className="explorer-menu-sep" />
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="danger"
+                </MenuItem>
+                <MenuSep />
+                <MenuItem icon={<Trash2 {...Ism} />}
+                  danger
                   onClick={() => void removeFolder(treeMenu.id)}
                 >
                   Delete
-                </button>
+                </MenuItem>
               </>
             ) : treeMenu.target === "environment" ? (
               <>
-                <button
-                  type="button"
-                  role="menuitem"
+                <MenuItem icon={<Pencil {...Ism} />}
                   onClick={() => {
                     const env = envs.find((x) => x.id === treeMenu.id);
                     if (env) void renameEnv(env);
@@ -7528,10 +6703,8 @@ function App() {
                   }}
                 >
                   Rename
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
+                </MenuItem>
+                <MenuItem icon={<CopyPlus {...Ism} />}
                   onClick={() => {
                     const env = envs.find((x) => x.id === treeMenu.id);
                     if (env) void duplicateEnv(env);
@@ -7539,20 +6712,16 @@ function App() {
                   }}
                 >
                   Duplicate
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
+                </MenuItem>
+                <MenuItem icon={<ArrowLeftRight {...Ism} />}
                   onClick={() => openEnvSync(treeMenu.id)}
                   disabled={envs.length < 2}
                 >
-                  Sync variables…
-                </button>
-                <div className="explorer-menu-sep" />
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="danger"
+                  Copy variables…
+                </MenuItem>
+                <MenuSep />
+                <MenuItem icon={<Trash2 {...Ism} />}
+                  danger
                   disabled={
                     envs.find((x) => x.id === treeMenu.id)?.isGlobal === true
                   }
@@ -7563,13 +6732,11 @@ function App() {
                   }}
                 >
                   Delete
-                </button>
+                </MenuItem>
               </>
             ) : (
               <>
-                <button
-                  type="button"
-                  role="menuitem"
+                <MenuItem icon={<Pencil {...Ism} />}
                   onClick={() => {
                     const r = requests.find((x) => x.id === treeMenu.id);
                     if (r) startRename("request", r.id, r.name || "Untitled");
@@ -7577,10 +6744,8 @@ function App() {
                   }}
                 >
                   Rename
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
+                </MenuItem>
+                <MenuItem icon={<CopyPlus {...Ism} />}
                   onClick={() => {
                     const r = requests.find((x) => x.id === treeMenu.id);
                     if (r) void duplicateRequest(r);
@@ -7588,10 +6753,8 @@ function App() {
                   }}
                 >
                   Duplicate
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
+                </MenuItem>
+                <MenuItem icon={<Copy {...Ism} />}
                   onClick={() => {
                     const r = requests.find((x) => x.id === treeMenu.id);
                     if (r) void copyAsCurl(r);
@@ -7599,19 +6762,17 @@ function App() {
                   }}
                 >
                   {copiedCurlId === treeMenu.id ? "Copied" : "Copy as cURL"}
-                </button>
-                <div className="explorer-menu-sep" />
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="danger"
+                </MenuItem>
+                <MenuSep />
+                <MenuItem icon={<Trash2 {...Ism} />}
+                  danger
                   onClick={() => void removeRequest(treeMenu.id)}
                 >
                   Delete
-                </button>
+                </MenuItem>
               </>
             )}
-          </div>,
+          </Menu>,
           document.body,
         )}
 
@@ -7628,42 +6789,38 @@ function App() {
               label: string,
               shortcut?: string,
             ) => (
-              <button
-                type="button"
-                role="menuitem"
+              <MenuItem
+                shortcut={shortcut}
                 disabled={!enabled[action]}
                 onClick={() => runTabClose(action, tabMenu.id)}
               >
                 {label}
-                {shortcut && <span className="tab-menu-key">{shortcut}</span>}
-              </button>
+              </MenuItem>
             );
             return (
-              <div
-                className="explorer-menu tree-row-menu-fixed tab-ctx-menu"
-                role="menu"
+              <Menu
+                className="ui-menu-fixed tab-ctx-menu"
                 style={{ top: tabMenu.top, left: tabMenu.left }}
+                onClose={() => setTabMenu(null)}
               >
                 {item("close", "Close", key("closeTab"))}
-                {item("closeOthers", "Close Others")}
-                {item("closeToRight", "Close to the Right")}
-                {item("closeSaved", "Close Saved")}
-                <div className="explorer-menu-sep" />
-                {item("closeAll", "Close All", key("closeAllTabs"))}
-                <div className="explorer-menu-sep" />
-                <button
-                  type="button"
-                  role="menuitem"
+                {item("closeOthers", "Close others")}
+                {item("closeToRight", "Close to the right")}
+                {item("closeSaved", "Close saved")}
+                <MenuSep />
+                {item("closeAll", "Close all", key("closeAllTabs"))}
+                <MenuSep />
+                <MenuItem
+                  shortcut={key("reopenTab")}
                   disabled={closedTabs.length === 0}
                   onClick={() => {
                     setTabMenu(null);
                     reopenClosedTab();
                   }}
                 >
-                  Reopen Closed Tab
-                  <span className="tab-menu-key">{key("reopenTab")}</span>
-                </button>
-              </div>
+                  Reopen closed tab
+                </MenuItem>
+              </Menu>
             );
           })(),
           document.body,
@@ -7713,7 +6870,7 @@ function App() {
         return (
           <Modal
             open
-            title="Sync environment variables"
+            title="Copy variables"
             className="env-sync-modal"
             onClose={() => setEnvSync(null)}
             footer={
@@ -7732,13 +6889,8 @@ function App() {
             }
           >
             <div className="env-sync">
-              <p className="env-sync-desc">
-                Copy selected variables from the source into the target.
-                Selected keys are
-                <strong className="env-sync-pill add">added</strong>
-                if missing or
-                <strong className="env-sync-pill replace">replaced</strong>
-                if already present. Anything not selected is left untouched —
+              <p className="pane-hint">
+                Copies the variables you select. New ones are added, existing ones are replaced, and
                 nothing is removed.
               </p>
               <div className="env-sync-row">
@@ -7749,7 +6901,7 @@ function App() {
                     .filter((e) => e.id !== envSync.targetId)
                     .map((e) => ({
                       id: e.id,
-                      label: e.isGlobal ? `${e.name} · global` : e.name,
+                      label: e.name,
                     }))}
                   onChange={(id) => {
                     const s = envs.find((e) => e.id === id);
@@ -7778,7 +6930,7 @@ function App() {
                     .filter((e) => e.id !== envSync.sourceId)
                     .map((e) => ({
                       id: e.id,
-                      label: e.isGlobal ? `${e.name} · global` : e.name,
+                      label: e.name,
                     }))}
                   onChange={(id) => {
                     const t = envs.find((e) => e.id === id);
@@ -7964,7 +7116,7 @@ function App() {
               Requests set to “Inherit from parent” inside this {parentAuthEdit.kind} use this auth.
             </p>
             <div className="auth-row">
-              <label className="auth-label">Authorization type</label>
+              <span className="ui-label">Type</span>
               <Select
                 className="auth-type-select"
                 value={parentAuthEdit.authType}
@@ -8012,26 +7164,15 @@ function App() {
           }
         >
           <div className="import-openapi">
-            <div className="import-mode-tabs" role="tablist" aria-label="Import method">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={importMode === "file"}
-                className={importMode === "file" ? "active" : undefined}
-                onClick={() => setImportMode("file")}
-              >
-                File
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={importMode === "paste"}
-                className={importMode === "paste" ? "active" : undefined}
-                onClick={() => setImportMode("paste")}
-              >
-                Paste
-              </button>
-            </div>
+            <Segmented
+              label="Import method"
+              value={importMode}
+              options={[
+                { id: "file", label: "File" },
+                { id: "paste", label: "Paste" },
+              ]}
+              onChange={setImportMode}
+            />
 
             {importMode === "file" ? (
               <div
@@ -8064,35 +7205,24 @@ function App() {
                   if (f) void takeImportFile(f);
                 }}
               >
-                <Upload className="import-drop-ico" size={28} strokeWidth={1.5} aria-hidden />
+                <Upload {...I} className="muted" aria-hidden />
                 {importFileName ? (
                   <>
                     <p className="import-drop-title">{importFileName}</p>
                     <p className="import-drop-hint">
-                      {importText.length.toLocaleString()} characters · click or drop to replace
+                      {importText.length.toLocaleString()} characters. Click or drop to replace it.
                     </p>
                   </>
                 ) : (
                   <>
                     <p className="import-drop-title">
-                      Drop file here or click to browse
+                      Drop a file here, or click to choose one
                     </p>
                     <p className="import-drop-hint">
-                      Supports JSON, YAML, YML · OpenAPI 3.x · Max 100 MB
+                      OpenAPI 3.x as JSON or YAML, up to 100 MB
                     </p>
                   </>
                 )}
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  className="import-browse-btn"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    importFileRef.current?.click();
-                  }}
-                >
-                  Browse files
-                </Button>
                 <input
                   ref={importFileRef}
                   type="file"
@@ -8131,116 +7261,57 @@ function App() {
         </Modal>
       )}
 
-      {runToast && (
-        <div className="export-toast" role="status">
-          <div className="export-toast-text">
-            <span className="export-toast-title">
-              {runBusy ? "Running…" : "Run finished"}
-            </span>
-            <span className="export-toast-path">{runToast}</span>
-          </div>
-          <button
-            type="button"
-            className="export-toast-close"
-            aria-label="Dismiss"
-            onClick={() => setRunToast(null)}
-          >
-            <X {...Ism} />
-          </button>
-        </div>
-      )}
-
-      {exportToast && (
-        <div
-          className={`export-toast${runToast ? " export-toast-stack" : ""}`}
-          role="status"
-        >
-          <FileUp {...I} aria-hidden />
-          <div className="export-toast-text">
-            <span className="export-toast-title">Collection exported</span>
-            <span className="export-toast-path mono" data-tip={exportToast.path}>
-              {exportToast.path}
-            </span>
-            {exportToast.revealError && (
-              <span className="export-toast-err" role="alert">
-                {exportToast.revealError}
-              </span>
-            )}
-          </div>
-          <button
-            type="button"
-            className="text-action"
-            onClick={() => {
-              void invoke("reveal_path", { path: exportToast.path })
-                .then(() =>
-                  setExportToast({ path: exportToast.path }),
-                )
-                .catch((e) =>
-                  setExportToast({
-                    path: exportToast.path,
-                    revealError: String(e),
-                  }),
-                );
+      <div className="ui-toasts">
+        {updateToast && (
+          <Toast
+            icon={<ArrowUpCircle {...I} aria-hidden />}
+            title={`Update available: ${updateToast.version}`}
+            detail="Download the installer from GitHub Releases"
+            action={{
+              label: "Download",
+              onClick: () => void openUrl(updateToast.url || RELEASES_PAGE),
             }}
-          >
-            Show in folder
-          </button>
-          <button
-            type="button"
-            className="export-toast-close"
-            aria-label="Dismiss"
-            onClick={() => setExportToast(null)}
-          >
-            <X {...Ism} />
-          </button>
-        </div>
-      )}
-
-      {updateToast && (
-        <div
-          className={`export-toast${
-            exportToast || runToast ? " export-toast-stack" : ""
-          }`}
-          role="status"
-        >
-          <ArrowUpCircle {...I} aria-hidden />
-          <div className="export-toast-text">
-            <span className="export-toast-title">
-              Update available · {updateToast.version}
-            </span>
-            <span className="export-toast-path">
-              Download the installer from GitHub Releases
-            </span>
-          </div>
-          <button
-            type="button"
-            className="text-action"
-            onClick={() => void openUrl(updateToast.url || RELEASES_PAGE)}
-          >
-            Download
-          </button>
-          <button
-            type="button"
-            className="export-toast-close"
-            aria-label="Dismiss"
-            onClick={() => {
+            onClose={() => {
               setDismissedUpdate(updateToast.version);
               setUpdateToast(null);
             }}
-          >
-            <X {...Ism} />
-          </button>
-        </div>
-      )}
+          />
+        )}
+        {exportToast && (
+          <Toast
+            icon={<FileUp {...I} aria-hidden />}
+            title="Collection exported"
+            detail={exportToast.path}
+            error={exportToast.revealError}
+            action={{
+              label: "Show in folder",
+              onClick: () =>
+                void invoke("reveal_path", { path: exportToast.path })
+                  .then(() => setExportToast({ path: exportToast.path }))
+                  .catch((e) =>
+                    setExportToast({ path: exportToast.path, revealError: String(e) }),
+                  ),
+            }}
+            onClose={() => setExportToast(null)}
+          />
+        )}
+        {runToast && (
+          <Toast
+            title={runBusy ? "Running…" : "Run finished"}
+            detail={runToast}
+            onClose={() => setRunToast(null)}
+          />
+        )}
+      </div>
 
       <footer className="statusbar">
         <div className="statusbar-left">
-          <span>Local-first · no account</span>
           <div className="mcp-status-wrap" ref={mcpLogPopRef}>
             <button
               type="button"
               className="mcp-status-btn"
-              data-tip="MCP bridge status — click for logs"
+              data-tip="Show the MCP log"
+              aria-expanded={mcpLogsOpen}
               onClick={() => {
                 if (mcpLogsOpen) setMcpLogsOpen(false);
                 else openMcpLogs();
@@ -8250,12 +7321,12 @@ function App() {
                 className={`mcp-dot ${mcpStatus?.running ? "ok" : "bad"}`}
                 aria-hidden
               />
-              Inpost MCP{" "}
+              MCP{" "}
               {mcpStatus == null
-                ? "…"
+                ? "starting"
                 : mcpStatus.running
-                  ? `· :${mcpStatus.port}`
-                  : "· down"}
+                  ? `on port ${mcpStatus.port}`
+                  : "not running"}
             </button>
             {mcpLogsOpen && (
               <div className="mcp-log-pop" role="dialog" aria-label="MCP logs">
@@ -8269,7 +7340,7 @@ function App() {
                 </div>
                 <ul className="mcp-log-list">
                   {mcpLogs.length === 0 && (
-                    <li className="muted">No requests yet — waiting for agents.</li>
+                    <li className="muted">No calls from agents yet.</li>
                   )}
                   {mcpLogs.map((e, i) => (
                     <li key={`${e.at}-${i}`}>
@@ -8294,12 +7365,11 @@ function App() {
             )}
           </div>
         </div>
-        <span
-          className="muted mono truncate"
-          data-tip={resolvedUrl.trim() || undefined}
-        >
-          {resolvedUrl.trim() || "—"}
-        </span>
+        {!envViewId && selectedId && !isSpecialTab(selectedId) && resolvedUrl.trim() && (
+          <span className="statusbar-url" data-tip={resolvedUrl.trim()}>
+            Sends to <span className="mono">{resolvedUrl.trim()}</span>
+          </span>
+        )}
       </footer>
     </div>
   );

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { ListFilter } from "lucide-react";
 import { CodeEditor } from "./CodeEditor";
+import { Segmented } from "./ui";
 import {
   defaultBodyView,
   htmlWithBase,
@@ -18,6 +19,29 @@ type Props = {
   /** Request URL; relative links/images in an HTML preview resolve against it. */
   url: string;
 };
+
+/** Status, time and size, beside the response tabs. */
+export function ResponseMeta({
+  status,
+  statusText,
+  elapsedMs,
+  size,
+}: {
+  status?: number | null;
+  statusText?: string | null;
+  elapsedMs?: number | null;
+  size: string | null;
+}) {
+  return (
+    <div className="meta">
+      <span className={`ui-badge ${(status ?? 0) < 400 ? "ok" : "bad"}`}>
+        {status} {statusText}
+      </span>
+      {elapsedMs != null && <span>{elapsedMs} ms</span>}
+      {size && <span>{size}</span>}
+    </div>
+  );
+}
 
 /** JSON / Raw / Preview toolbar + viewer for a live or historical response. Remount (key) per response. */
 export function ResponseBody({ body, bodyPretty, headers, url }: Props) {
@@ -45,33 +69,19 @@ export function ResponseBody({ body, bodyPretty, headers, url }: Props) {
   return (
     <>
       <div className="body-toolbar">
-        <button
-          type="button"
-          className={view === "pretty" ? "active" : ""}
-          onClick={() => setView("pretty")}
-          disabled={!bodyPretty}
-        >
-          JSON
-        </button>
-        <button
-          type="button"
-          className={view === "raw" ? "active" : ""}
-          onClick={() => setView("raw")}
-        >
-          Raw
-        </button>
-        {kind && (
-          <button
-            type="button"
-            className={view === "preview" ? "active" : ""}
-            onClick={() => setView("preview")}
-          >
-            Preview
-          </button>
-        )}
+        <Segmented
+          label="Show body as"
+          value={view}
+          options={[
+            { id: "pretty", label: "JSON", disabled: !bodyPretty },
+            { id: "raw", label: "Raw" },
+            ...(kind ? [{ id: "preview" as const, label: "Preview" }] : []),
+          ]}
+          onChange={setView}
+        />
         {bodyPretty && view !== "preview" && (
-          <label className={`body-filter${filtered.err ? " bad" : ""}`} title="Filter with JSONPath, e.g. $.results[*].name">
-            <ListFilter size={13} aria-hidden />
+          <label className={`body-filter${filtered.err ? " bad" : ""}`} data-tip="Filter with JSONPath">
+            <ListFilter size={14} aria-hidden />
             <input
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
