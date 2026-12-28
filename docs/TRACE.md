@@ -2,7 +2,7 @@
 
 **Purpose:** Living log so any new chat stays on track. Agents **read this first**, then **append** after each user request they work on.
 
-**Last updated:** 2026-12-24 (moved to Arch; repo cleanup)
+**Last updated:** 2026-12-28 (request scripts, #24)
 
 ---
 
@@ -33,13 +33,14 @@
 
 ## Backlog (not done yet)
 
-- [ ] Phase 3: sync spike (PowerSync vs ElectricSQL vs Zero) then opt-in sync
-- [ ] Phase 4: multi-user roles / presence
+Open work lives in [GitHub issues](https://github.com/sanzgrapher/inpost/issues), #6–#23, roughly in priority order. Add new items there, not here.
+
+[#24](https://github.com/sanzgrapher/inpost/issues/24) request scripts: merged, not released. Not included: folder/collection scripts, `sendRequest`.
+
+Not filed: Timeline / Debug tabs, OAuth 1 / JWT, roles and presence (after sync, #23).
+
 - [x] GitHub Actions cross-platform builds (tag-driven release matrix + push-main check)
-- [ ] Code-signing / notarization for release artifacts (certs / Apple Developer ID)
-- [ ] In-app auto-update (`tauri-plugin-updater` + release update JSON; needs signing keys) — Option B
 - [x] Notify-only update check (Option A): toast + Settings → Check / Download → GitHub Releases
-- [ ] Scripts / Tests / Debug tabs, OAuth/JWT, cookies, Timeline, GraphQL, binary body (deferred)
 - [x] [#2](https://github.com/sanzgrapher/inpost/issues/2) MCP `delete_environment` (shipped `d7376c5`, closed)
 - [x] [#3](https://github.com/sanzgrapher/inpost/issues/3) headers (shipped `a293a3a`, closed)
 - [x] [#4](https://github.com/sanzgrapher/inpost/issues/4) AppImage WebKit SIGABRT — fixed in v0.1.2, closed after v0.1.4 ran on Omarchy
@@ -47,9 +48,7 @@
 - [x] cURL import (paste in URL bar) / Copy as cURL
 - [x] Save response as example (UI + MCP)
 - [x] Response tests (UI + MCP)
-- [ ] Rename an example; examples in OpenAPI export
 - [x] [#5](https://github.com/sanzgrapher/inpost/issues/5) request chaining: `set_environment_vars`, `extractorsJson` (JSONPath), `run_folder` / `run_collection`, per-run `vars` — declarative (not full script sandbox; Scripts still deferred)
-- [ ] Docs polish: image upload/paste, per-folder descriptions, "View complete documentation" collection page listing all requests (Postman-style)
 
 ---
 
@@ -76,6 +75,17 @@
 ---
 
 ## Trace log (newest first)
+
+### 2026-12-28 — Request scripts (#24)
+**User asked:** Add scripts next to Extract; verify in Inpost dev.
+**Did:** `inpost-core/src/script.rs` + `script.js`: QuickJS (`rquickjs`), `inpost.*` API with `pm` alias, 5 s and 256 MB limits, unknown names throw. Columns `pre_request_script` / `post_response_script`; UI Scripts and Console tabs; MCP fields. **Send now uses the shared runner** (`bridge::send_request` → `execute_and_record`) instead of repeating tests, extract and history in `App.tsx`. Runner fixes on the way: `?flag` no longer becomes `?flag=`; history keeps the values that were sent, not ones extracted afterwards. New deps: `rquickjs`, `hmac`, `sha2`, `@codemirror/lang-javascript`.
+**Checked:** core and runner tests (real local HTTP server), dev MCP server, dev window, Linux release build. Not checked: Windows and macOS builds (QuickJS compiles C there; bindings for those targets ship with the crate).
+**Needs next:** Release when the user asks; watch that build on Windows and macOS.
+
+### 2026-12-25 — Backlog moved to GitHub issues
+**User asked:** File every fix and feature as an issue, to pick and resolve.
+**Did:** Checked the backlog against the code and filed #6–#23. New finds: New → WebSocket creates requests that can't be sent (#7), no content security policy (#8).
+**Needs next:** User picks; suggested #6 + #7, then release 0.1.6 with the tab fix.
 
 ### 2026-12-24 — Branding and README
 **User asked:** Brand the repo with good images, make the README attractive and useful for new users.

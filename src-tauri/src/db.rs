@@ -74,6 +74,11 @@ pub struct HttpRequest {
     /// Response tests: `[{"key":"status","value":"200","enabled":true}]` (see `inpost_core::check`).
     #[serde(default = "default_empty_array")]
     pub tests_json: String,
+    /// JavaScript run before sending / after the response (see `inpost_core::script`).
+    #[serde(default)]
+    pub pre_request_script: String,
+    #[serde(default)]
+    pub post_response_script: String,
     #[serde(default)]
     pub sort_order: i64,
 }
@@ -496,6 +501,13 @@ fn migrate(conn: &Connection) -> Result<(), String> {
     if !has_column(conn, "requests", "tests_json")? {
         conn.execute_batch(
             "ALTER TABLE requests ADD COLUMN tests_json TEXT NOT NULL DEFAULT '[]';",
+        )
+        .map_err(|e| e.to_string())?;
+    }
+    if !has_column(conn, "requests", "pre_request_script")? {
+        conn.execute_batch(
+            "ALTER TABLE requests ADD COLUMN pre_request_script TEXT NOT NULL DEFAULT '';
+             ALTER TABLE requests ADD COLUMN post_response_script TEXT NOT NULL DEFAULT '';",
         )
         .map_err(|e| e.to_string())?;
     }
@@ -1234,7 +1246,7 @@ impl Db {
             .prepare(
                 "SELECT id, collection_id, folder_id, name, method, url, headers_json, body, sort_order,
                         body_type, body_pairs_json, auth_type, auth_json, path_vars_json, query_json, description,
-                        extractors_json, tests_json
+                        extractors_json, tests_json, pre_request_script, post_response_script
                  FROM requests WHERE collection_id = ?1
                  ORDER BY sort_order, name",
             )
@@ -1268,6 +1280,8 @@ impl Db {
                 .get::<_, Option<String>>(16)?
                 .unwrap_or_else(|| "[]".into()),
             tests_json: r.get(17)?,
+            pre_request_script: r.get(18)?,
+            post_response_script: r.get(19)?,
         })
     }
 
@@ -1328,8 +1342,8 @@ impl Db {
         conn.execute(
             "INSERT INTO requests (id, collection_id, folder_id, name, method, url, headers_json, body, sort_order,
                                   body_type, body_pairs_json, auth_type, auth_json, path_vars_json, query_json, description,
-                                  extractors_json, tests_json)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)
+                                  extractors_json, tests_json, pre_request_script, post_response_script)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20)
              ON CONFLICT(id) DO UPDATE SET
                collection_id=excluded.collection_id,
                name=excluded.name,
@@ -1345,7 +1359,9 @@ impl Db {
                query_json=excluded.query_json,
                description=excluded.description,
                extractors_json=excluded.extractors_json,
-               tests_json=excluded.tests_json",
+               tests_json=excluded.tests_json,
+               pre_request_script=excluded.pre_request_script,
+               post_response_script=excluded.post_response_script",
             params![
                 req.id,
                 req.collection_id,
@@ -1365,6 +1381,8 @@ impl Db {
                 req.description,
                 req.extractors_json,
                 req.tests_json,
+                req.pre_request_script,
+                req.post_response_script,
             ],
         )
         .map_err(|e| e.to_string())?;
@@ -1386,12 +1404,31 @@ impl Db {
         conn.query_row(
             "SELECT id, collection_id, folder_id, name, method, url, headers_json, body, sort_order,
                     body_type, body_pairs_json, auth_type, auth_json, path_vars_json, query_json, description,
-                    extractors_json, tests_json
+                    extractors_json, tests_json, pre_request_script, post_response_script
              FROM requests WHERE id = ?1",
             params![id],
             Self::map_request,
         )
         .map_err(|e| e.to_string())
+    }
+
+    /// Save script variable changes: `Some` sets a key, `None` removes it.
+    pub fn write_environment_vars(
+        &self,
+        environment_id: &str,
+        changes: &HashMap<String, Option<String>>,
+    ) -> Result<Environment, String> {
+        let mut env = self.get_environment(environment_id)?;
+        let mut map: HashMap<String, String> =
+            serde_json::from_str(&env.vars_json).map_err(|e| format!("environment {}: {e}", env.name))?;
+        for (k, v) in changes {
+            match v {
+                Some(v) => map.insert(k.clone(), v.clone()),
+                None => map.remove(k),
+            };
+        }
+        env.vars_json = serde_json::to_string(&map).map_err(|e| e.to_string())?;
+        self.upsert_environment(env)
     }
 
     /// Merge `vars` into an environment's `vars_json` (add/replace keys; never removes others).
@@ -1855,10 +1892,10 @@ impl Db {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
-    fn mem_db() -> Db {
+    pub(crate) fn mem_db() -> Db {
         let conn = Connection::open_in_memory().expect("mem");
         migrate(&conn).expect("migrate");
         Db(Mutex::new(conn))
@@ -1906,6 +1943,8 @@ mod tests {
             query_json: "[]".into(),
             extractors_json: "[]".into(),
             tests_json: r#"[{"key":"status","value":"200"}]"#.into(),
+            pre_request_script: String::new(),
+            post_response_script: String::new(),
             sort_order: 0,
         })
         .unwrap();
@@ -2162,6 +2201,8 @@ mod tests {
             query_json: q.into(),
             extractors_json: "[]".into(),
             tests_json: r#"[{"key":"status","value":"200"}]"#.into(),
+            pre_request_script: String::new(),
+            post_response_script: String::new(),
             sort_order: 0,
         })
         .unwrap();
@@ -2215,6 +2256,8 @@ mod tests {
                 query_json: "[]".into(),
                 extractors_json: extractors.into(),
                 tests_json: "[]".into(),
+                pre_request_script: String::new(),
+                post_response_script: String::new(),
                 sort_order: 0,
             })
             .unwrap()

@@ -356,6 +356,10 @@ pub fn apply_query_pairs(url: &str, pairs: &[(String, String)]) -> String {
     let mut out = base.to_string();
     for (k, v) in enabled {
         out = append_query(&out, k, v);
+        // `?flag`, not `?flag=`: same as the URL bar (`joinUrl`).
+        if v.is_empty() {
+            out.pop();
+        }
     }
     out
 }

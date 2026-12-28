@@ -10,7 +10,6 @@ use std::sync::Arc;
 use db::{
     Collection, Db, Environment, Folder, HistoryEntry, HttpRequest, TreeOrderItem, Workspace,
 };
-use http_exec::{SendRequestInput, SendRequestResult};
 use openapi_ops::OpenApiImportResult;
 use tauri::Manager;
 
@@ -182,11 +181,11 @@ fn delete_environment(
 }
 
 #[tauri::command]
-fn send_http_request(
+fn send_request(
     state: tauri::State<'_, Arc<Db>>,
-    input: SendRequestInput,
-) -> Result<SendRequestResult, String> {
-    http_exec::send(input, state.trust_system_certs()?)
+    request_id: String,
+) -> Result<bridge::SendOutcome, String> {
+    bridge::send_request(&state, &request_id)
 }
 
 /// What closing the window does right now, not just the saved choice (the tray can be unavailable).
@@ -233,52 +232,6 @@ fn resolve_env_maps(
         }
     }
     Ok((active, global))
-}
-
-/// Apply a request's extractorsJson against a response body; merge into the active
-/// (or named) non-global environment. Returns the vars that were written.
-#[tauri::command]
-fn apply_response_extractors(
-    state: tauri::State<'_, Arc<Db>>,
-    request_id: String,
-    body: String,
-    environment_id: Option<String>,
-) -> Result<HashMap<String, String>, String> {
-    let req = state.get_request(&request_id)?;
-    let workspace_id = state
-        .workspace_for_collection(&req.collection_id)?
-        .ok_or_else(|| "request collection has no workspace".to_string())?;
-    let envs = state.list_environments(Some(workspace_id))?;
-    let env = envs
-        .into_iter()
-        .find(|e| {
-            !e.is_global
-                && environment_id
-                    .as_deref()
-                    .map(|id| id == e.id)
-                    .unwrap_or(e.is_active)
-        })
-        .ok_or_else(|| "no active environment".to_string())?;
-    let mut vars: HashMap<String, String> =
-        serde_json::from_str(&env.vars_json).unwrap_or_default();
-    let written = inpost_core::extract::apply_extractors(&body, &req.extractors_json, &mut vars)?;
-    if written.is_empty() {
-        return Ok(HashMap::new());
-    }
-    let extracted: HashMap<String, String> = written.into_iter().collect();
-    state.merge_environment_vars(&env.id, &extracted)?;
-    Ok(extracted)
-}
-
-/// Check a response against a request's testsJson. `active_vars` are the ones the request was sent with.
-#[tauri::command]
-fn run_response_tests(
-    tests_json: String,
-    result: SendRequestResult,
-    active_vars: HashMap<String, String>,
-    global_vars: HashMap<String, String>,
-) -> Vec<inpost_core::check::TestResult> {
-    result.run_tests(&tests_json, &active_vars, &global_vars)
 }
 
 #[tauri::command]
@@ -563,14 +516,6 @@ fn list_request_history(
 }
 
 #[tauri::command]
-fn insert_history(
-    state: tauri::State<'_, Arc<Db>>,
-    entry: HistoryEntry,
-) -> Result<HistoryEntry, String> {
-    state.insert_history(entry)
-}
-
-#[tauri::command]
 fn get_history(
     state: tauri::State<'_, Arc<Db>>,
     id: String,
@@ -718,10 +663,8 @@ pub fn run() {
             set_active_environment,
             upsert_environment,
             delete_environment,
-            send_http_request,
+            send_request,
             resolve_env_maps,
-            apply_response_extractors,
-            run_response_tests,
             json_path_filter,
             request_as_curl,
             parse_curl,
@@ -738,7 +681,6 @@ pub fn run() {
             reveal_path,
             list_workspace_history,
             list_request_history,
-            insert_history,
             get_history,
             delete_history,
             save_example,

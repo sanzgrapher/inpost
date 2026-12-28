@@ -85,8 +85,6 @@ import {
   pairsToMap,
   resolveRequestUrl,
   splitUrl,
-  substituteInPairsJson,
-  substituteVars,
 } from "./envVar";
 import { diffTokens } from "./envSync";
 import {
@@ -177,6 +175,9 @@ type HttpRequest = {
   extractorsJson?: string;
   /** Response tests: key = what to check, value = expectation. */
   testsJson?: string;
+  /** JavaScript run before sending / after the response (`inpost.*`, alias `pm`). */
+  preRequestScript?: string;
+  postResponseScript?: string;
   sortOrder?: number;
 };
 type SavedSnap = {
@@ -194,6 +195,8 @@ type SavedSnap = {
   queryJson: string;
   extractorsJson: string;
   testsJson: string;
+  preRequestScript: string;
+  postResponseScript: string;
 };
 type TreeKind = "folder" | "request";
 type TreeSibling = { kind: TreeKind; id: string; name: string; sortOrder: number };
@@ -230,8 +233,18 @@ type SendResult = {
   sentHeaders?: [string, string][];
   /** Undefined when viewing a stored run: tests only run on send. */
   tests?: { name: string; passed: boolean; message: string }[];
+  /** Script output (`console.log`), same rule. */
+  console?: string[];
   /** Stored run (or example) this response came from. */
   historyId?: string;
+};
+/** `send_request`: a failed send still has its history entry. */
+type SendOutcome = {
+  result: SendResult | null;
+  error: string | null;
+  tests: NonNullable<SendResult["tests"]>;
+  console: string[];
+  history: HistoryEntry | null;
 };
 type HistoryEntry = {
   id: string;
@@ -252,8 +265,25 @@ type HistoryEntry = {
   exampleName?: string | null;
   createdAt: number;
 };
-type ReqTab = "overview" | "params" | "headers" | "body" | "auth" | "extract" | "tests";
-type ResTab = "body" | "headers" | "tests" | "history" | "examples";
+type ReqTab = "overview" | "params" | "headers" | "body" | "auth" | "extract" | "tests" | "scripts";
+type ResTab = "body" | "headers" | "tests" | "console" | "history" | "examples";
+type ScriptField = "preRequestScript" | "postResponseScript";
+const SCRIPT_FIELDS: { id: ScriptField; label: string; hint: string; example: string }[] = [
+  {
+    id: "preRequestScript",
+    label: "Before request",
+    hint: "Can change the request and set variables. An error stops the send.",
+    example: `const sign = inpost.crypto.hmacSha256(inpost.environment.get("secret"), inpost.request.body.raw);
+inpost.request.headers.upsert("X-Signature", sign);`,
+  },
+  {
+    id: "postResponseScript",
+    label: "After response",
+    hint: "Runs after Tests and Extract. An error shows as a failed test.",
+    example: `inpost.test("created", () => inpost.expect(inpost.response.code).to.equal(201));
+inpost.environment.set("requestId", inpost.response.headers.get("X-Request-Id"));`,
+  },
+];
 type SettingsAppSection = "general" | "shortcuts" | "mcp";
 type SettingsSection = SettingsAppSection | `ws:${string}`;
 
@@ -575,7 +605,7 @@ function bodyPairsToJson(pairs: Pair[]): string {
   return pairsToJson(pairs, true);
 }
 
-/** Enabled rows flattened for send_http_request (`Vec<(String,String)>`). */
+/** Enabled rows flattened for request_as_curl (`Vec<(String,String)>`). */
 function pairsForSend(pairs: Pair[]): [string, string][] {
   return pairs
     .filter((p) => p.enabled !== false && p.key.trim())
@@ -614,6 +644,8 @@ function normalizeRequest(r: HttpRequest): HttpRequest {
     queryJson: r.queryJson ?? "[]",
     extractorsJson: r.extractorsJson ?? "[]",
     testsJson: r.testsJson ?? "[]",
+    preRequestScript: r.preRequestScript ?? "",
+    postResponseScript: r.postResponseScript ?? "",
   };
 }
 
@@ -665,6 +697,8 @@ function snapFromRequest(r: HttpRequest): {
       queryJson: pairsToJson(query),
       extractorsJson: pairsToJson(parsePairs(n.extractorsJson ?? "[]")),
       testsJson: pairsToJson(parsePairs(n.testsJson ?? "[]")),
+      preRequestScript: draft.preRequestScript!,
+      postResponseScript: draft.postResponseScript!,
     },
     draft,
     headers,
@@ -694,7 +728,9 @@ function snapDirty(
     cur.pathVarsJson !== saved.pathVarsJson ||
     cur.queryJson !== saved.queryJson ||
     cur.extractorsJson !== saved.extractorsJson ||
-    cur.testsJson !== saved.testsJson
+    cur.testsJson !== saved.testsJson ||
+    cur.preRequestScript !== saved.preRequestScript ||
+    cur.postResponseScript !== saved.postResponseScript
   );
 }
 
@@ -2148,10 +2184,14 @@ function App() {
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [reqTab, setReqTab] = useState<ReqTab>("params");
+  const [scriptField, setScriptField] = useState<ScriptField>("preRequestScript");
   const [resTabPicked, setResTab] = useState<ResTab>("body");
   // The Tests tab only exists for a response that has test results.
   const resTab: ResTab =
-    resTabPicked === "tests" && !result?.tests?.length ? "body" : resTabPicked;
+    (resTabPicked === "tests" && !result?.tests?.length) ||
+    (resTabPicked === "console" && !result?.console?.length)
+      ? "body"
+      : resTabPicked;
   const [envDrafts, setEnvDrafts] = useState<Record<string, Pair[]>>({});
   /** Dedicated environment editor (not under request Env tab). */
   const [envViewId, setEnvViewId] = useState<string | null>(
@@ -2558,6 +2598,8 @@ function App() {
       queryJson: pairsToJson(q),
       extractorsJson: pairsToJson(parsePairs(d.extractorsJson ?? "[]")),
       testsJson: pairsToJson(parsePairs(d.testsJson ?? "[]")),
+      preRequestScript: d.preRequestScript ?? "",
+      postResponseScript: d.postResponseScript ?? "",
     };
   }
 
@@ -3786,98 +3828,6 @@ function App() {
     setExamples((list) => list.filter((e) => e.id !== ex.id));
   }
 
-  async function recordHistory(partial: {
-    requestId: string;
-    method: string;
-    url: string;
-    status?: number;
-    statusText?: string;
-    elapsedMs?: number;
-    sizeBytes?: number;
-    error?: string;
-    body?: string;
-    bodyPretty?: string | null;
-    headers?: [string, string][];
-    requestJson?: string | null;
-  }) {
-    if (!workspaceId) return;
-    const entry = await invoke<HistoryEntry>("insert_history", {
-      entry: {
-        id: crypto.randomUUID(),
-        workspaceId,
-        requestId: partial.requestId,
-        method: partial.method,
-        url: partial.url,
-        status: partial.status ?? null,
-        statusText: partial.statusText ?? null,
-        elapsedMs: partial.elapsedMs ?? null,
-        sizeBytes: partial.sizeBytes ?? null,
-        error: partial.error ?? null,
-        body: partial.body ?? null,
-        bodyPretty: partial.bodyPretty ?? null,
-        headersJson: partial.headers
-          ? JSON.stringify(partial.headers)
-          : null,
-        requestJson: partial.requestJson ?? null,
-        createdAt: Date.now(),
-      },
-    });
-    setHistory((h) => [entry, ...h].slice(0, 100));
-    if (partial.requestId === selectedId || partial.requestId === draft?.id) {
-      setRequestHistory((h) => [entry, ...h].slice(0, 50));
-    }
-    setHistCache((c) => ({ ...c, [entry.id]: entry }));
-    setViewingHistoryId(entry.id);
-    return entry.id;
-  }
-
-  function historyRequestSnapshot(
-    req: {
-      url: string;
-      headersJson?: string;
-      body?: string;
-      bodyType?: string;
-      bodyPairsJson?: string;
-      authType?: string;
-      authJson?: string;
-      pathVarsJson?: string;
-    },
-    resolvedUrl: string,
-    active: Record<string, string> = {},
-    global: Record<string, string> = {},
-  ): string {
-    let headers: unknown = [];
-    try {
-      headers = JSON.parse(req.headersJson || "[]");
-    } catch {
-      headers = [];
-    }
-    let bodyPairs: unknown = [];
-    try {
-      bodyPairs = JSON.parse(req.bodyPairsJson || "[]");
-    } catch {
-      bodyPairs = [];
-    }
-    let pathVars: unknown = [];
-    try {
-      pathVars = JSON.parse(req.pathVarsJson || "[]");
-    } catch {
-      pathVars = [];
-    }
-    const bodyRaw = req.body?.trim() ? req.body : null;
-    return JSON.stringify({
-      urlTemplate: req.url,
-      resolvedUrl,
-      headers: substituteInPairsJson(headers, active, global),
-      body: bodyRaw ? substituteVars(bodyRaw, active, global) : null,
-      bodyType: req.bodyType ?? "none",
-      bodyPairs: substituteInPairsJson(bodyPairs, active, global),
-      authType: req.authType ?? "none",
-      authJson: substituteVars(req.authJson ?? "{}", active, global),
-      pathVars: substituteInPairsJson(pathVars, active, global),
-    });
-  }
-
   function applyHistoryEntry(h: HistoryEntry) {
     setViewingHistoryId(h.id);
     if (h.error) {
@@ -3900,7 +3850,7 @@ function App() {
     setResTab("body");
   }
 
-  /** Args for `send_http_request` / `request_as_curl`: env maps + inherited auth resolved. */
+  /** Args for `request_as_curl`: env maps + inherited auth resolved. */
   async function sendInputFor(req: HttpRequest) {
     const [activeVars, globalVars] = await invoke<
       [Record<string, string>, Record<string, string>]
@@ -3958,91 +3908,25 @@ function App() {
     setSending(true);
     setError(null);
     setViewingHistoryId(null);
-    let activeVars: Record<string, string> = {};
-    let globalVars: Record<string, string> = {};
     try {
       const saved = await save();
       if (!saved) return;
-      const { input, auth } = await sendInputFor(saved);
-      ({ activeVars, globalVars } = input);
-      const res = await invoke<SendResult>("send_http_request", { input });
-      res.tests = await invoke<SendResult["tests"]>("run_response_tests", {
-        testsJson: saved.testsJson ?? "[]",
-        result: res,
-        activeVars,
-        globalVars,
-      });
-      setResult(res);
+      const { result: res, error: failed, tests, console, history: entry } =
+        await invoke<SendOutcome>("send_request", { requestId: saved.id });
+      setError(failed);
+      setResult(res && { ...res, tests, console, historyId: entry?.id });
       setResTab("body");
-      try {
-        const extracted = await invoke<Record<string, string>>(
-          "apply_response_extractors",
-          { requestId: saved.id, body: res.body, environmentId: null },
-        );
-        if (extracted && Object.keys(extracted).length > 0) {
-          await refreshEnvs();
-        }
-      } catch {
-        /* extractors are best-effort; don't fail the send */
+      if (entry) {
+        setHistory((h) => [entry, ...h].slice(0, 100));
+        setRequestHistory((h) => [entry, ...h].slice(0, 50));
+        setHistCache((c) => ({ ...c, [entry.id]: entry }));
+        setViewingHistoryId(entry.id);
       }
-      const historyId = await recordHistory({
-        requestId: saved.id,
-        method: saved.method,
-        url: res.resolvedUrl || saved.url,
-        status: res.status,
-        statusText: res.statusText,
-        elapsedMs: res.elapsedMs,
-        sizeBytes: res.sizeBytes,
-        body: res.body,
-        bodyPretty: res.bodyPretty,
-        headers: res.headers,
-        requestJson: historyRequestSnapshot(
-          res.sentHeaders
-            ? {
-                ...saved,
-                authType: auth.authType,
-                authJson: auth.authJson,
-                headersJson: JSON.stringify(
-                  res.sentHeaders.map(([key, value]) => ({ key, value, enabled: true })),
-                ),
-              }
-            : saved,
-          res.resolvedUrl || saved.url,
-          activeVars,
-          globalVars,
-        ),
-      });
-      setResult((r) => (r === res ? { ...res, historyId } : r));
+      // Extract and scripts may have changed variables.
+      await refreshEnvs();
     } catch (e) {
-      const msg = String(e);
-      setError(msg);
+      setError(String(e));
       setResult(null);
-      const failUrl =
-        resolveRequestUrl(composedUrl, pathPairs, activeVars, globalVars) ||
-        composedUrl;
-      await recordHistory({
-        requestId: draft.id,
-        method: draft.method,
-        url: failUrl,
-        error: msg,
-        elapsedMs: 0,
-        sizeBytes: 0,
-        requestJson: historyRequestSnapshot(
-          {
-            url: draft.url,
-            headersJson: pairsToJson(headers),
-            body: draft.body,
-            bodyType: draft.bodyType,
-            bodyPairsJson: bodyPairsToJson(bodyPairs),
-            authType: draft.authType,
-            authJson: draft.authJson,
-            pathVarsJson: pairsToJson(pathPairs),
-          },
-          failUrl,
-          activeVars,
-          globalVars,
-        ),
-      });
     } finally {
       setSending(false);
     }
@@ -4087,6 +3971,8 @@ function App() {
       queryJson: "[]",
       extractorsJson: "[]",
       testsJson: "[]",
+      preRequestScript: "",
+      postResponseScript: "",
       sortOrder: 0,
     };
     const saved = await invoke<HttpRequest>("upsert_request", { request: req });
@@ -6631,6 +6517,7 @@ function App() {
                         ["auth", "Auth"],
                         ["extract", "Extract"],
                         ["tests", "Tests"],
+                        ["scripts", "Scripts"],
                       ] as [ReqTab, string][]
                     ).map(([id, label]) => (
                       <button
@@ -6657,6 +6544,9 @@ function App() {
                         ) : null}
                         {id === "tests" &&
                         parsePairs(draft.testsJson ?? "[]").some((p) => p.key.trim()) ? (
+                          <span className="dot" />
+                        ) : null}
+                        {id === "scripts" && SCRIPT_FIELDS.some((f) => draft[f.id]?.trim()) ? (
                           <span className="dot" />
                         ) : null}
                       </button>
@@ -6911,6 +6801,36 @@ function App() {
                         </div>
                       </div>
                     )}
+                    {reqTab === "scripts" &&
+                      SCRIPT_FIELDS.filter((f) => f.id === scriptField).map((f) => (
+                        <div key={f.id} className="body-pane">
+                          <div className="body-type-bar" role="radiogroup" aria-label="Script">
+                            {SCRIPT_FIELDS.map((opt) => (
+                              <label key={opt.id} className="body-type-opt">
+                                <input
+                                  type="radio"
+                                  name="script-field"
+                                  checked={scriptField === opt.id}
+                                  onChange={() => setScriptField(opt.id)}
+                                />
+                                {opt.label}
+                                {draft[opt.id]?.trim() ? <span className="dot" /> : null}
+                              </label>
+                            ))}
+                          </div>
+                          <p className="muted" style={{ margin: 0, fontSize: 12 }}>
+                            {f.hint} JavaScript with <code>inpost.*</code>; <code>pm.*</code> works too.
+                          </p>
+                          <div className="editor-fill">
+                            <CodeEditor
+                              value={draft[f.id] ?? ""}
+                              language="javascript"
+                              placeholder={f.example}
+                              onChange={(text) => setDraft({ ...draft, [f.id]: text })}
+                            />
+                          </div>
+                        </div>
+                      ))}
                   </div>
                 </div>
 
@@ -6968,6 +6888,15 @@ function App() {
                             {result.tests.filter((t) => t.passed).length}/
                             {result.tests.length}
                           </span>
+                        </button>
+                      ) : null}
+                      {result?.console?.length ? (
+                        <button
+                          type="button"
+                          className={resTab === "console" ? "active" : ""}
+                          onClick={() => setResTab("console")}
+                        >
+                          Console ({result.console.length})
                         </button>
                       ) : null}
                       <button
@@ -7216,6 +7145,10 @@ function App() {
                         </li>
                       ))}
                     </ul>
+                  )}
+
+                  {result?.console && resTab === "console" && (
+                    <pre className="script-console">{result.console.join("\n")}</pre>
                   )}
 
                   {resTab === "examples" && (

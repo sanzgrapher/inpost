@@ -36,6 +36,7 @@ Inpost is a fast desktop app for building, sending and testing HTTP requests. Yo
 | **Environments** | `{{variables}}` anywhere, with a global set and one per stage |
 | **Tests** | Check status, time, headers or any JSON field after every send, without writing scripts |
 | **Chaining** | Save a value from one response, use it in the next request, then run the whole folder |
+| **Scripts** | Optional JavaScript before sending and after the response: sign requests, compute values, check anything. `pm.*` works for the common Postman calls |
 | **Examples and history** | Look back at past runs and keep the useful responses by name |
 | **Import and export** | OpenAPI both ways, paste a `curl` command, copy any request as cURL |
 | **Local HTTPS** | Works with mkcert and company certificates |

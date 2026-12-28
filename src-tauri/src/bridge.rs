@@ -15,8 +15,9 @@ use tiny_http::{Header, Method, Request, Response, Server, StatusCode};
 use uuid::Uuid;
 
 use crate::db::{mcp_dir, Db, Environment, HistoryEntry, HttpRequest, TreeOrderItem};
-use crate::http_exec::{self, SendRequestInput};
+use crate::http_exec::{self, SendRequestInput, SendRequestResult};
 use inpost_core::envsubst;
+use inpost_core::script::{self, ScriptInput, ScriptOutput, ScriptRequest, ScriptResponse};
 
 const LOG_CAP: usize = 200;
 
@@ -719,6 +720,7 @@ pub struct RunStepResult {
     pub error: Option<String>,
     pub extracted: HashMap<String, String>,
     pub tests: Vec<TestResult>,
+    pub console: Vec<String>,
 }
 
 #[derive(Clone, Serialize)]
@@ -759,32 +761,91 @@ pub fn run_collection(
     )
 }
 
+/// The variables a run reads, and the environments its changes are saved to.
+struct RunVars {
+    env_id: Option<String>,
+    global_id: Option<String>,
+    active: HashMap<String, String>,
+    global: HashMap<String, String>,
+}
+
+impl RunVars {
+    fn require_env(self) -> Result<Self, String> {
+        match self.env_id {
+            Some(_) => Ok(self),
+            None => Err("no active environment".into()),
+        }
+    }
+
+    fn override_with(&mut self, vars: &HashMap<String, String>) {
+        for (k, v) in vars {
+            if !k.trim().is_empty() {
+                self.active.insert(k.clone(), v.clone());
+            }
+        }
+    }
+}
+
 fn resolve_env_maps(
     db: &Db,
     workspace_id: &str,
     environment_id: Option<&str>,
-) -> Result<(String, HashMap<String, String>, HashMap<String, String>), String> {
-    let envs = db.list_environments(Some(workspace_id.to_string()))?;
-    let mut active = HashMap::new();
-    let mut global = HashMap::new();
-    let mut env_id = String::new();
-    for e in &envs {
+) -> Result<RunVars, String> {
+    let mut vars = RunVars {
+        env_id: None,
+        global_id: None,
+        active: HashMap::new(),
+        global: HashMap::new(),
+    };
+    for e in db.list_environments(Some(workspace_id.to_string()))? {
         let map: HashMap<String, String> =
             serde_json::from_str(&e.vars_json).unwrap_or_default();
         if e.is_global {
-            global = map;
+            vars.global = map;
+            vars.global_id = Some(e.id);
         } else if environment_id.map(|id| id == e.id).unwrap_or(e.is_active) {
-            active = map;
-            env_id = e.id.clone();
+            vars.active = map;
+            vars.env_id = Some(e.id);
         }
     }
-    if env_id.is_empty() {
-        return Err(match environment_id {
-            Some(id) => format!("environment not found: {id}"),
-            None => "no active environment".into(),
-        });
+    match environment_id {
+        Some(id) if vars.env_id.is_none() => Err(format!("environment not found: {id}")),
+        _ => Ok(vars),
     }
-    Ok((env_id, active, global))
+}
+
+/// What the Send button gets back. A failed send still has its history entry.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SendOutcome {
+    result: Option<SendRequestResult>,
+    error: Option<String>,
+    extracted: HashMap<String, String>,
+    tests: Vec<TestResult>,
+    console: Vec<String>,
+    history: Option<HistoryEntry>,
+}
+
+/// UI Send: same path as MCP `run_request`, but works without an active environment.
+pub fn send_request(db: &Db, request_id: &str) -> Result<SendOutcome, String> {
+    let req = db.get_request(request_id)?;
+    let workspace_id = db
+        .workspace_for_collection(&req.collection_id)?
+        .ok_or_else(|| "request collection has no workspace".to_string())?;
+    let mut vars = resolve_env_maps(db, &workspace_id, None)?;
+    let run = execute_and_record(db, &req, &workspace_id, &mut vars)?;
+    let (result, error) = match run.result {
+        Ok(r) => (Some(r), None),
+        Err(e) => (None, Some(e)),
+    };
+    Ok(SendOutcome {
+        result,
+        error,
+        extracted: run.extracted,
+        tests: run.tests,
+        console: run.console,
+        history: run.history,
+    })
 }
 
 fn run_request(
@@ -797,30 +858,24 @@ fn run_request(
     let workspace_id = db
         .workspace_for_collection(&req.collection_id)?
         .ok_or_else(|| "request collection has no workspace".to_string())?;
-    let (env_id, mut active, global) =
-        resolve_env_maps(db, &workspace_id, environment_id)?;
-    for (k, v) in vars_override {
-        if !k.trim().is_empty() {
-            active.insert(k.clone(), v.clone());
-        }
-    }
-    let (result, extracted, tests) = execute_and_record(db, &req, &workspace_id, &env_id, &mut active, &global)?;
-    match result {
-        Ok(r) => Ok(json!({
-            "status": r.status,
-            "statusText": r.status_text,
-            "headers": r.headers,
-            "body": r.body,
-            "bodyPretty": r.body_pretty,
-            "sizeBytes": r.size_bytes,
-            "elapsedMs": r.elapsed_ms,
-            "resolvedUrl": r.resolved_url,
-            "sentHeaders": r.sent_headers,
-            "extracted": extracted,
-            "tests": tests,
-        })),
-        Err(e) => Err(e),
-    }
+    let mut vars = resolve_env_maps(db, &workspace_id, environment_id)?.require_env()?;
+    vars.override_with(vars_override);
+    let run = execute_and_record(db, &req, &workspace_id, &mut vars)?;
+    let r = run.result?;
+    Ok(json!({
+        "status": r.status,
+        "statusText": r.status_text,
+        "headers": r.headers,
+        "body": r.body,
+        "bodyPretty": r.body_pretty,
+        "sizeBytes": r.size_bytes,
+        "elapsedMs": r.elapsed_ms,
+        "resolvedUrl": r.resolved_url,
+        "sentHeaders": r.sent_headers,
+        "extracted": run.extracted,
+        "tests": run.tests,
+        "console": run.console,
+    }))
 }
 
 fn run_sequence(
@@ -848,19 +903,14 @@ fn run_sequence(
     let workspace_id = db
         .workspace_for_collection(&collection_id)?
         .ok_or_else(|| "collection has no workspace".to_string())?;
-    let (env_id, mut active, global) =
-        resolve_env_maps(db, &workspace_id, environment_id)?;
-    for (k, v) in vars_override {
-        if !k.trim().is_empty() {
-            active.insert(k.clone(), v.clone());
-        }
-    }
+    let mut vars = resolve_env_maps(db, &workspace_id, environment_id)?.require_env()?;
+    vars.override_with(vars_override);
     let mut steps = Vec::new();
     let mut all_extracted = HashMap::new();
     let mut stopped_early = false;
     for req in reqs {
-        let (result, extracted, tests) =
-            execute_and_record(db, &req, &workspace_id, &env_id, &mut active, &global)?;
+        let Execution { result, extracted, tests, console, .. } =
+            execute_and_record(db, &req, &workspace_id, &mut vars)?;
         for (k, v) in &extracted {
             all_extracted.insert(k.clone(), v.clone());
         }
@@ -877,6 +927,7 @@ fn run_sequence(
                 error: None,
                 extracted,
                 tests,
+                console,
             },
             Err(e) => RunStepResult {
                 request_id: req.id.clone(),
@@ -890,6 +941,7 @@ fn run_sequence(
                 error: Some(e),
                 extracted,
                 tests,
+                console,
             },
         };
         let failed = !step.ok;
@@ -906,64 +958,191 @@ fn run_sequence(
     })
 }
 
+struct Execution {
+    result: Result<SendRequestResult, String>,
+    /// Variables saved by Extract and by scripts.
+    extracted: HashMap<String, String>,
+    tests: Vec<TestResult>,
+    console: Vec<String>,
+    history: Option<HistoryEntry>,
+}
+
+/// Run one script and save the variables it changed.
+fn run_script(
+    db: &Db,
+    source: &str,
+    name: &str,
+    vars: &mut RunVars,
+    locals: &HashMap<String, String>,
+    request: ScriptRequest,
+    response: Option<ScriptResponse>,
+) -> Result<ScriptOutput, String> {
+    let mut out = script::run(
+        source,
+        name,
+        &ScriptInput { active: &vars.active, globals: &vars.global, locals, request, response },
+    )?;
+    for (changes, map, env_id) in [
+        (&out.environment, &mut vars.active, &vars.env_id),
+        (&out.globals, &mut vars.global, &vars.global_id),
+    ] {
+        if changes.is_empty() {
+            continue;
+        }
+        for (k, v) in changes {
+            match v {
+                Some(v) => map.insert(k.clone(), v.clone()),
+                None => map.remove(k),
+            };
+        }
+        let saved = match env_id {
+            Some(id) => db.write_environment_vars(id, changes).map(|_| ()),
+            None => Err("no active environment to save variables in".into()),
+        };
+        if let Err(e) = saved {
+            out.error.get_or_insert(e);
+        }
+    }
+    Ok(out)
+}
+
+/// Pre-request script → send → tests → Extract → post-response script → history.
 fn execute_and_record(
     db: &Db,
     req: &HttpRequest,
     workspace_id: &str,
-    environment_id: &str,
-    active: &mut HashMap<String, String>,
-    global: &HashMap<String, String>,
-) -> Result<
-    (
-        Result<http_exec::SendRequestResult, String>,
-        HashMap<String, String>,
-        Vec<TestResult>,
-    ),
-    String,
-> {
-    let headers = inpost_core::httputil::parse_kv_pairs(&req.headers_json);
+    vars: &mut RunVars,
+) -> Result<Execution, String> {
+    let mut req = req.clone();
+    let mut headers = inpost_core::httputil::parse_kv_pairs(&req.headers_json);
     let (body_pairs, body_files) = inpost_core::httputil::form_rows(&req.body_pairs_json);
     let path_vars = inpost_core::httputil::parse_kv_pairs(&req.path_vars_json);
     let query_pairs = inpost_core::httputil::parse_kv_pairs(&req.query_json);
-    let url = inpost_core::httputil::apply_query_pairs(&req.url, &query_pairs);
+    req.url = inpost_core::httputil::apply_query_pairs(&req.url, &query_pairs);
     let auth = db.effective_auth(
         &req.auth_type,
         &req.auth_json,
         &req.collection_id,
         req.folder_id.as_deref(),
     )?;
-    let result = http_exec::send(SendRequestInput {
-        method: req.method.clone(),
-        url,
-        headers,
-        body: if req.body.is_empty() {
-            None
-        } else {
-            Some(req.body.clone())
-        },
-        body_type: req.body_type.clone(),
-        body_pairs,
-        body_files,
-        auth_type: auth.auth_type,
-        auth_json: auth.auth_json,
-        path_vars,
-        active_vars: active.clone(),
-        global_vars: global.clone(),
-    }, db.trust_system_certs()?);
 
     let mut extracted = HashMap::new();
     let mut tests = Vec::new();
+    let mut console = Vec::new();
+    let mut locals = HashMap::new();
+    let mut stopped = None;
+    let saved_vars = |out: &ScriptOutput| {
+        out.environment
+            .iter()
+            .chain(&out.globals)
+            .filter_map(|(k, v)| Some((k.clone(), v.clone()?)))
+            .collect::<Vec<_>>()
+    };
+
+    if !req.pre_request_script.trim().is_empty() {
+        let request = ScriptRequest {
+            method: req.method.clone(),
+            url: req.url.clone(),
+            headers: headers.clone(),
+            body_type: req.body_type.clone(),
+            body: req.body.clone(),
+        };
+        let source = req.pre_request_script.clone();
+        match run_script(db, &source, "pre-request script", vars, &locals, request, None) {
+            Ok(out) => {
+                extracted.extend(saved_vars(&out));
+                tests.extend(out.tests);
+                console.extend(out.console);
+                match out.error {
+                    // The error is all that MCP, history and the response pane keep, so the
+                    // script's output goes with it.
+                    Some(e) if console.is_empty() => stopped = Some(e),
+                    Some(e) => stopped = Some(format!("{e}\n\nConsole:\n{}", console.join("\n"))),
+                    None => {
+                        locals = out.locals;
+                        req.method = out.request.method;
+                        req.url = out.request.url;
+                        req.body_type = out.request.body_type;
+                        req.body = out.request.body;
+                        headers = out.request.headers;
+                    }
+                }
+            }
+            Err(e) => stopped = Some(e),
+        }
+    }
+
+    // What the request is sent with; `vars` moves on when the response is processed.
+    let mut sent_vars = vars.active.clone();
+    sent_vars.extend(locals.clone());
+    let sent_global = vars.global.clone();
+    let sub = |s: &str| envsubst::substitute(s, &sent_vars, &sent_global);
+
+    let result = match stopped {
+        Some(e) => Err(format!("Not sent. Pre-request script: {e}")),
+        None => http_exec::send(SendRequestInput {
+            method: req.method.clone(),
+            url: req.url.clone(),
+            headers: headers.clone(),
+            body: (!req.body.is_empty()).then(|| req.body.clone()),
+            body_type: req.body_type.clone(),
+            body_pairs,
+            body_files,
+            auth_type: auth.auth_type.clone(),
+            auth_json: auth.auth_json.clone(),
+            path_vars: path_vars.clone(),
+            active_vars: sent_vars.clone(),
+            global_vars: sent_global.clone(),
+        }, db.trust_system_certs()?),
+    };
+
     if let Ok(ref r) = result {
         // Before extractors, so `{{id}}` is the value that was sent, not the one just received.
-        tests = r.run_tests(&req.tests_json, active, global);
+        tests.extend(r.run_tests(&req.tests_json, &sent_vars, &sent_global));
         let written = inpost_core::extract::apply_extractors(
             &r.body,
             &req.extractors_json,
-            active,
+            &mut vars.active,
         )?;
         if !written.is_empty() {
-            extracted = written.iter().cloned().collect();
-            let _ = db.merge_environment_vars(environment_id, &extracted);
+            let written: HashMap<String, String> = written.into_iter().collect();
+            if let Some(id) = &vars.env_id {
+                let _ = db.merge_environment_vars(id, &written);
+            }
+            extracted.extend(written);
+        }
+        if !req.post_response_script.trim().is_empty() {
+            let request = ScriptRequest {
+                method: req.method.clone(),
+                url: r.resolved_url.clone(),
+                headers: r.sent_headers.clone(),
+                body_type: req.body_type.clone(),
+                body: sub(&req.body),
+            };
+            let response = ScriptResponse {
+                status: r.status,
+                status_text: &r.status_text,
+                headers: &r.headers,
+                body: &r.body,
+                elapsed_ms: r.elapsed_ms,
+                size_bytes: r.size_bytes,
+            };
+            let source = &req.post_response_script;
+            let error = match run_script(
+                db, source, "post-response script", vars, &locals, request, Some(response),
+            ) {
+                Ok(out) => {
+                    extracted.extend(saved_vars(&out));
+                    tests.extend(out.tests);
+                    console.extend(out.console);
+                    out.error
+                }
+                Err(e) => Some(e),
+            };
+            // The response is good, so keep it; a failed test marks the run as failed.
+            if let Some(message) = error {
+                tests.push(TestResult { name: "Post-response script".into(), passed: false, message });
+            }
         }
     }
 
@@ -971,7 +1150,6 @@ fn execute_and_record(
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_millis() as i64)
         .unwrap_or(0);
-    let sub = |s: &str| envsubst::substitute(s, active, global);
     let sub_pairs = |raw: &str| -> serde_json::Value {
         let Ok(v) = serde_json::from_str::<serde_json::Value>(raw) else {
             return serde_json::json!([]);
@@ -1014,7 +1192,12 @@ fn execute_and_record(
                     .map(|(k, v)| serde_json::json!({ "key": k, "value": v, "enabled": true }))
                     .collect(),
             ),
-            None => sub_pairs(&req.headers_json),
+            None => serde_json::Value::Array(
+                headers
+                    .iter()
+                    .map(|(k, v)| json!({ "key": sub(k), "value": sub(v), "enabled": true }))
+                    .collect(),
+            ),
         };
         Some(
             serde_json::json!({
@@ -1028,13 +1211,15 @@ fn execute_and_record(
                 },
                 "bodyType": req.body_type,
                 "bodyPairs": sub_pairs(&req.body_pairs_json),
-                "authType": req.auth_type,
-                "authJson": sub(&req.auth_json),
+                "authType": auth.auth_type,
+                "authJson": sub(&auth.auth_json),
                 "pathVars": sub_pairs(&req.path_vars_json),
             })
             .to_string(),
         )
     };
+    let path_vars: Vec<_> = path_vars.iter().map(|(k, v)| (k.clone(), sub(v))).collect();
+    let failed_url = sub(&inpost_core::httputil::apply_path_vars(&req.url, &path_vars));
     let entry = match &result {
         Ok(r) => HistoryEntry {
             id: String::new(),
@@ -1059,7 +1244,7 @@ fn execute_and_record(
             workspace_id: workspace_id.to_string(),
             request_id: Some(req.id.clone()),
             method: req.method.clone(),
-            url: req.url.clone(),
+            url: failed_url.clone(),
             status: None,
             status_text: None,
             elapsed_ms: Some(0),
@@ -1068,13 +1253,13 @@ fn execute_and_record(
             body: None,
             body_pretty: None,
             headers_json: None,
-            request_json: request_json(&req.url, None),
+            request_json: request_json(&failed_url, None),
             example_name: None,
             created_at,
         },
     };
-    let _ = db.insert_history(entry);
-    Ok((result, extracted, tests))
+    let history = db.insert_history(entry).ok();
+    Ok(Execution { result, extracted, tests, console, history })
 }
 
 #[cfg(test)]
@@ -1092,5 +1277,134 @@ mod tests {
             err.contains("not found"),
             "expected 'not found' in error, got: {err}"
         );
+    }
+
+    /// Answers every request with what it received, as JSON.
+    fn echo_server() -> String {
+        let server = Server::http("127.0.0.1:0").unwrap();
+        let url = format!("http://{}", server.server_addr());
+        thread::spawn(move || {
+            for mut r in server.incoming_requests() {
+                let mut body = String::new();
+                r.as_reader().read_to_string(&mut body).unwrap();
+                let sign = r
+                    .headers()
+                    .iter()
+                    .find(|h| h.field.equiv("X-Sign"))
+                    .map(|h| h.value.to_string());
+                let echo = json!({ "method": r.method().to_string(), "url": r.url(), "sign": sign, "body": body });
+                let id = Header::from_bytes("X-Request-Id", "r-42").unwrap();
+                r.respond(Response::from_string(echo.to_string()).with_header(id)).unwrap();
+            }
+        });
+        url
+    }
+
+    struct Fixture {
+        db: Db,
+        workspace: String,
+        collection: String,
+        base: String,
+    }
+
+    impl Fixture {
+        fn new() -> Self {
+            let db = crate::db::tests::mem_db();
+            let workspace = db.list_workspaces().unwrap()[0].id.clone();
+            let collection = db.create_collection("C".into(), workspace.clone()).unwrap().id;
+            Fixture { db, workspace, collection, base: echo_server() }
+        }
+
+        fn add(&self, name: &str, fields: serde_json::Value) -> HttpRequest {
+            let mut row = json!({
+                "id": Uuid::new_v4().to_string(), "collectionId": self.collection, "name": name,
+                "method": "POST", "url": format!("{}/{name}", self.base), "headersJson": "[]", "body": "",
+            });
+            row.as_object_mut().unwrap().extend(fields.as_object().unwrap().clone());
+            self.db.upsert_request(serde_json::from_value(row).unwrap()).unwrap()
+        }
+
+        fn vars(&self, global: bool) -> HashMap<String, String> {
+            let vars = resolve_env_maps(&self.db, &self.workspace, None).unwrap();
+            if global { vars.global } else { vars.active }
+        }
+    }
+
+    #[test]
+    fn scripts_run_the_same_in_send_and_in_a_sequence() {
+        let f = Fixture::new();
+        let first = f.add("first", json!({
+            "url": format!("{}/first/:id", f.base),
+            "pathVarsJson": r#"[{"key":"id","value":"{{once}}"}]"#,
+            "queryJson": r#"[{"key":"flag","value":""}]"#,
+            "bodyType": "json",
+            "body": r#"{"n":"{{once}}"}"#,
+            "extractorsJson": r#"[{"key":"method","value":"$.method"}]"#,
+            "testsJson": r#"[{"key":"$.sign","value":"signed-7"}]"#,
+            "preRequestScript": "pm.variables.set('once', 7); pm.request.headers.upsert('X-Sign', 'signed-{{once}}'); pm.globals.set('g', 1); console.log('pre')",
+            "postResponseScript": "pm.environment.set('rid', pm.response.headers.get('X-Request-Id') + pm.environment.get('method')); console.log(pm.request.url); pm.test('body', () => pm.expect(JSON.parse(pm.request.body.raw).n).to.equal('7'))",
+        }));
+        f.add("second", json!({ "url": format!("{}/second?rid={{{{rid}}}}&once={{{{once}}}}", f.base) }));
+
+        let sent = send_request(&f.db, &first.id).unwrap();
+        assert_eq!(sent.error, None);
+        assert!(sent.tests.len() == 2 && sent.tests.iter().all(|t| t.passed), "{:?}", sent.tests);
+        let body: serde_json::Value = serde_json::from_str(&sent.result.unwrap().body).unwrap();
+        assert_eq!(body["url"], "/first/7?flag");
+        assert_eq!(body["body"], r#"{"n":"7"}"#);
+        assert_eq!(sent.console, ["pre".to_string(), format!("{}/first/7?flag", f.base)]);
+        assert_eq!(sent.extracted["rid"], "r-42POST");
+        let snapshot = sent.history.unwrap().request_json.unwrap();
+        assert!(snapshot.contains("signed-7"), "{snapshot}");
+        assert_eq!(f.vars(false)["rid"], "r-42POST");
+        assert_eq!(f.vars(true)["g"], "1");
+        assert!(!f.vars(false).contains_key("once"));
+        // The saved request is untouched.
+        assert_eq!(f.db.get_request(&first.id).unwrap().headers_json, "[]");
+
+        let run = run_collection(&f.db, &f.collection, None).unwrap();
+        assert!(run.steps.len() == 2 && run.steps.iter().all(|s| s.ok));
+        assert_eq!(run.steps[0].console.len(), 2);
+        let second = run.steps[1].resolved_url.as_deref().unwrap();
+        assert!(second.ends_with("/second?rid=r-42POST&once={{once}}"), "{second}");
+
+        let mcp = run_request(&f.db, &first.id, None, &HashMap::new()).unwrap();
+        assert_eq!(mcp["console"][0], "pre");
+        assert_eq!(mcp["extracted"]["rid"], "r-42POST");
+    }
+
+    #[test]
+    fn script_errors_stop_the_send_or_fail_the_run() {
+        let f = Fixture::new();
+        let pre = f.add("pre", json!({ "preRequestScript": "console.log('why');\npm.sendRequest('x')" }));
+        let sent = send_request(&f.db, &pre.id).unwrap();
+        assert!(sent.result.is_none());
+        let error = sent.error.unwrap();
+        assert!(error.starts_with("Not sent. Pre-request script: Error: inpost.sendRequest"), "{error}");
+        assert!(error.contains("(line 2)") && error.ends_with("Console:\nwhy"), "{error}");
+        assert_eq!(sent.history.unwrap().error, Some(error));
+
+        f.db.delete_request(&pre.id).unwrap();
+        f.add("post", json!({ "postResponseScript": "nope()" }));
+        f.add("never", json!({}));
+        let run = run_collection(&f.db, &f.collection, None).unwrap();
+        assert!(run.stopped_early && run.steps.len() == 1 && !run.steps[0].ok);
+        assert_eq!(run.steps[0].status, Some(200));
+        assert!(run.steps[0].tests[0].message.contains("nope is not defined"));
+    }
+
+    #[test]
+    fn send_works_without_an_active_environment() {
+        let f = Fixture::new();
+        for e in f.db.list_environments(Some(f.workspace.clone())).unwrap() {
+            if !e.is_global {
+                f.db.upsert_environment(Environment { is_active: false, ..e }).unwrap();
+            }
+        }
+        let r = f.add("r", json!({ "postResponseScript": "pm.environment.set('a', 1)" }));
+        let sent = send_request(&f.db, &r.id).unwrap();
+        assert_eq!(sent.result.unwrap().status, 200);
+        assert_eq!(sent.tests[0].message, "no active environment to save variables in");
+        assert!(run_request(&f.db, &r.id, None, &HashMap::new()).is_err());
     }
 }
