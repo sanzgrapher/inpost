@@ -2,6 +2,7 @@ mod bridge;
 mod db;
 mod http_exec;
 mod openapi_ops;
+mod titlebar;
 mod tray;
 
 use std::collections::HashMap;
@@ -599,8 +600,14 @@ pub fn run() {
                     let _ = w.hide();
                 }
             }
+            #[cfg(target_os = "linux")]
+            if let tauri::WindowEvent::Focused(true) = event {
+                titlebar::hide_hyprland_bar();
+            }
         })
         .setup(|app| {
+            #[cfg(target_os = "linux")]
+            titlebar::hide_hyprland_bar();
             let db = Arc::new(db::open()?);
             let bridge = bridge::start(Arc::clone(&db), app.handle().clone())?;
             eprintln!(
@@ -648,6 +655,8 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            titlebar::window_buttons,
+            titlebar::toggle_maximize,
             get_keep_running,
             set_keep_running,
             get_trust_system_certs,

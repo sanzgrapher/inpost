@@ -97,7 +97,15 @@ import {
   useDialogs,
   useFeedback,
 } from "./ui";
-import { AgentConnect, AGENTS, agentSetup, SETUP_GUIDE, Welcome } from "./AgentConnect";
+import {
+  AgentConnect,
+  AGENTS,
+  agentSetup,
+  PromptBox,
+  requestsPrompt,
+  SETUP_GUIDE,
+  Welcome,
+} from "./AgentConnect";
 import { AgentIcon } from "./AgentIcon";
 import { loadTheme, saveTheme } from "./theme";
 import {
@@ -1035,6 +1043,10 @@ function TitleBar({
   children?: ReactNode;
 }) {
   const win = getCurrentWindow();
+  const [buttons, setButtons] = useState({ native: false, minimize: true, maximize: true });
+  useEffect(() => {
+    invoke<typeof buttons>("window_buttons").then(setButtons).catch(() => {});
+  }, []);
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const rootRef = useRef<HTMLDivElement>(null);
@@ -1060,7 +1072,7 @@ function TitleBar({
   }, [open]);
 
   return (
-    <div className="titlebar" data-tauri-drag-region>
+    <div className={`titlebar ${buttons.native ? "native" : ""}`} data-tauri-drag-region>
       <div className="titlebar-left" data-tauri-drag-region>
         <img
           className="titlebar-mark"
@@ -1173,30 +1185,32 @@ function TitleBar({
 
       <div className="titlebar-right">
         {children}
-        <div className="titlebar-controls">
-          <button
-            type="button"
-            aria-label="Minimize"
-            onClick={() => void win.minimize()}
-          >
-            <Minus {...Ism} />
-          </button>
-          <button
-            type="button"
-            aria-label="Maximize"
-            onClick={() => void win.toggleMaximize()}
-          >
-            <Square {...Ism} />
-          </button>
-          <button
-            type="button"
-            className="close"
-            aria-label="Close"
-            onClick={() => void win.close()}
-          >
-            <X {...Ism} />
-          </button>
-        </div>
+        {!buttons.native && (
+          <div className="titlebar-controls">
+            {buttons.minimize && (
+              <button type="button" aria-label="Minimize" onClick={() => void win.minimize()}>
+                <Minus {...Ism} />
+              </button>
+            )}
+            {buttons.maximize && (
+              <button
+                type="button"
+                aria-label="Maximize"
+                onClick={() => void invoke("toggle_maximize").catch(console.error)}
+              >
+                <Square {...Ism} />
+              </button>
+            )}
+            <button
+              type="button"
+              className="close"
+              aria-label="Close"
+              onClick={() => void win.close()}
+            >
+              <X {...Ism} />
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -1990,6 +2004,10 @@ function App() {
     mq.addEventListener("change", onChange);
     return () => mq.removeEventListener("change", onChange);
   }, []);
+  /** In a compact window the sidebar is hidden until a rail button opens it over the page. */
+  const [listOpen, setListOpen] = useState(false);
+  /** After a pick the rail stays slim until the pointer leaves, so it doesn't cover the next click. */
+  const [railPicked, setRailPicked] = useState(false);
   const editorSplitAxis: "x" | "y" =
     layoutDock === "bottom" || narrowSplit ? "y" : "x";
   const editorSplitAxisRef = useRef(editorSplitAxis);
@@ -2015,6 +2033,7 @@ function App() {
   const [selectedId, setSelectedId] = useState<string | null>(
     () => bootSession.selectedId,
   );
+  useEffect(() => setListOpen(false), [selectedId, envViewId]);
   const sending = !!selectedId && sendingIds.includes(selectedId);
   // Current values for work that finishes after the user has moved on.
   const selectedRef = useRef(selectedId);
@@ -2027,7 +2046,7 @@ function App() {
     tabStripRef.current
       ?.querySelector(".opentab.active")
       ?.scrollIntoView({ inline: "nearest", block: "nearest" });
-  }, [selectedId, openTabs]);
+  }, [selectedId, openTabs, envViewId]);
   const [mcpStatus, setMcpStatus] = useState<McpStatus | null>(null);
   const [mcpLogsOpen, setMcpLogsOpen] = useState(false);
   const [mcpLogs, setMcpLogs] = useState<McpLogEntry[]>([]);
@@ -4987,15 +5006,24 @@ function App() {
         />
       </TitleBar>
       <div
-        className="shell"
+        className={`shell ${listOpen ? "list-open" : ""}`}
         ref={shellRef}
+        onKeyDown={(e) => {
+          if (e.key === "Escape" && !(e.target instanceof HTMLInputElement)) setListOpen(false);
+        }}
         style={
           {
             "--sidebar-w": `${sidebarWidth}px`,
           } as CSSProperties
         }
       >
-        <nav className="rail" aria-label="Main">
+        <nav
+          className={`rail ${railPicked ? "picked" : ""}`}
+          aria-label="Main"
+          onClick={() => setRailPicked(true)}
+          onMouseLeave={() => setRailPicked(false)}
+          onBlur={() => setRailPicked(false)}
+        >
           {(
             [
               ["collections", "Collections", Library],
@@ -5007,7 +5035,12 @@ function App() {
               key={id}
               type="button"
               aria-current={rail === id || undefined}
+              aria-expanded={(listOpen && rail === id) || undefined}
               onClick={() => {
+                // Same width as "Compact windows" in App.css.
+                setListOpen(
+                  window.matchMedia("(max-width: 900px)").matches && !(listOpen && rail === id),
+                );
                 setRail(id);
                 if (id !== "history") return;
                 void refreshWorkspaceHistory();
@@ -5022,14 +5055,24 @@ function App() {
             type="button"
             className="rail-end"
             aria-current={(!envViewId && selectedId === SETTINGS_ID) || undefined}
-            onClick={() => openSettings()}
+            onClick={() => {
+              setListOpen(false);
+              openSettings();
+            }}
           >
             <Settings size={18} strokeWidth={1.75} aria-hidden />
             Settings
           </button>
         </nav>
 
-        <aside className="sidebar">
+        <aside
+          className="sidebar"
+          onClick={(e) => {
+            const at = e.target as HTMLElement;
+            if (at.closest(".request-row, .env-row, .history-entry") && !at.closest(".ui-icon-btn, input"))
+              setListOpen(false);
+          }}
+        >
           {rail === "collections" && (
             <>
               <div className="sidebar-head">
@@ -5487,7 +5530,7 @@ function App() {
           onDragEnd={() => setSidebarWidth(sidebarWidthRef.current)}
         />
 
-        <section className="workspace">
+        <section className="workspace" onPointerDownCapture={() => setListOpen(false)}>
           <div className="opentabs">
             <div
               className="opentabs-scroll"
@@ -5857,11 +5900,25 @@ function App() {
             />
           ) : !draft ? (
             <div className="empty-main">
-              <h2>No request open</h2>
-              <p>Create a request or open an environment from the sidebar.</p>
-              <Button variant="primary" onClick={() => void newRequest()}>
-                <Plus {...Ism} /> New request
-              </Button>
+              <h2>Let your agent add the requests</h2>
+              <p>Paste this into your coding agent, in the project whose API you want here.</p>
+              <PromptBox
+                text={requestsPrompt(workspaces.find((w) => w.id === workspaceId)?.name ?? "")}
+              />
+              <div className="empty-actions">
+                <Button onClick={() => void newRequest()}>
+                  <Plus {...Ism} /> New request
+                </Button>
+                <Button
+                  variant="ghost"
+                  onClick={() => {
+                    openSettings();
+                    setSettingsSection("mcp");
+                  }}
+                >
+                  Connect an agent
+                </Button>
+              </div>
             </div>
           ) : (
             <>

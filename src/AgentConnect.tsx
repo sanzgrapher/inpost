@@ -42,16 +42,41 @@ export function agentSetup(agent: (typeof AGENTS)[number], stdioPath: string): s
   );
 }
 
+/** Pasted into an agent that is working in the user's own project. */
+export function requestsPrompt(workspace: string): string {
+  return `Add this project's API endpoints to Inpost. Use the ${MCP_NAME} MCP server and my "${workspace}" workspace. Find the endpoints in the code, skip any that Inpost already has, and group them in folders. Put the base URL and tokens in environment variables, and ask me for secrets instead of guessing them. Then send one GET request to check that it works.`;
+}
+
+/** First line of a prompt; Copy takes all of it. */
+export function PromptBox({ text }: { text: string | null }) {
+  const [error, setError] = useState<string | null>(null);
+  const [copied, copy] = useFeedback(
+    async () => text && navigator.clipboard.writeText(text),
+    setError,
+  );
+  return (
+    <>
+      <div className="agent-prompt">
+        <p>{text ?? "Loading…"}</p>
+        <Button className="agent-copy" variant="primary" disabled={!text} onClick={copy}>
+          {copied === "done" ? <Check {...Ism} aria-hidden /> : <Copy {...Ism} aria-hidden />}
+          {copied === "done" ? "Copied" : "Copy"}
+        </Button>
+      </div>
+      {error && (
+        <p className="settings-row-error" role="alert">
+          {error}
+        </p>
+      )}
+    </>
+  );
+}
+
 /** The prompt to paste, the agents it works with, and whether one has reached Inpost. */
 export function AgentConnect({ onConnected }: { onConnected?: () => void }) {
   const [path, setPath] = useState<string | null>(null);
   const [lastCall, setLastCall] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [copied, copy] = useFeedback(
-    async () => path && navigator.clipboard.writeText(setupPrompt(path)),
-    setError,
-  );
-
   useEffect(() => {
     invoke<string>("mcp_stdio_path")
       .then(setPath)
@@ -76,13 +101,7 @@ export function AgentConnect({ onConnected }: { onConnected?: () => void }) {
   return (
     <>
       <p className="pane-hint">Paste this into your coding agent. It connects itself to Inpost.</p>
-      <div className="agent-prompt">
-        <p>{path ? setupPrompt(path) : "Loading…"}</p>
-        <Button className="agent-copy" variant="primary" disabled={!path} onClick={copy}>
-          {copied === "done" ? <Check {...Ism} aria-hidden /> : <Copy {...Ism} aria-hidden />}
-          {copied === "done" ? "Copied" : "Copy"}
-        </Button>
-      </div>
+      <PromptBox text={path && setupPrompt(path)} />
       {error && (
         <p className="settings-row-error" role="alert">
           {error}

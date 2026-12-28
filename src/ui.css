@@ -507,8 +507,6 @@ input.ui-input:is(:disabled, :read-only) {
   inset: 0;
   z-index: 100;
   display: grid;
-  /* Long unbroken content must not widen the column and push the dialog off centre. */
-  grid-template-columns: minmax(0, 1fr);
   place-items: center;
   padding: 24px;
   background: var(--overlay);
