@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { MoreHorizontal, Plus, X } from "lucide-react";
+import { Eye, EyeOff, MoreHorizontal, Plus, TextCursorInput, X } from "lucide-react";
 import { VarField, type EnvVarHoverProps } from "./EnvVarHover";
-import { Button, IconButton, SuggestInput } from "./ui";
+import { keepRowMeta } from "./envVar";
+import { Button, IconButton, Menu, MenuItem, SuggestInput } from "./ui";
 
 const Ism = { size: 14, strokeWidth: 1.75 } as const;
 
@@ -24,6 +25,7 @@ export function PairTable({
   lockKeys = false,
   readOnly = false,
   tools = false,
+  toggles = true,
   envHover,
   validateKey,
 }: {
@@ -40,13 +42,16 @@ export function PairTable({
   readOnly?: boolean;
   /** Params table actions: description column + bulk key:value editor. */
   tools?: boolean;
+  /** Rows can be unticked. Off for variables, which are stored as plain name → value. */
+  toggles?: boolean;
   /** Hover-edit `{{vars}}` in the Value column. */
   envHover?: EnvVarHoverProps;
   /** Returns an error message for an invalid key (shown inline while typing). */
   validateKey?: (key: string) => string | null;
 }) {
   const frozen = lockKeys || readOnly;
-  const [showDescription, setShowDescription] = useState(false);
+  const [descriptionPick, setDescriptionPick] = useState<boolean | null>(null);
+  const showDescription = descriptionPick ?? pairs.some((p) => p.description);
   const [menuOpen, setMenuOpen] = useState(false);
   const [bulkOpen, setBulkOpen] = useState(false);
   const [bulkDraft, setBulkDraft] = useState("");
@@ -82,7 +87,7 @@ export function PairTable({
   }
 
   const q = filter.trim().toLowerCase();
-  const rowClass = `kv-row${showDescription ? " has-description" : ""}`;
+  const columns = `${showDescription ? " has-description" : ""}${toggles ? "" : " no-toggle"}`;
 
   function openBulk() {
     setBulkDraft(
@@ -103,10 +108,9 @@ export function PairTable({
         return {
           key: (colon < 0 ? line : line.slice(0, colon)).trim(),
           value: colon < 0 ? "" : line.slice(colon + 1).trim(),
-          enabled: true,
         };
       });
-    onChange([...next, { key: "", value: "", enabled: true }]);
+    onChange([...keepRowMeta(pairs, next), { key: "", value: "", enabled: true }]);
     setBulkOpen(false);
   }
 
@@ -114,11 +118,6 @@ export function PairTable({
     <div className={`kv-table${tools && !readOnly ? " has-tools" : ""}`}>
       {tools && !readOnly && (
         <div className="kv-toolbar" ref={toolsRef}>
-          {!lockKeys && (
-            <Button size="sm" variant="ghost" onClick={openBulk}>
-              Edit as text
-            </Button>
-          )}
           <IconButton
             label="Table options"
             aria-expanded={menuOpen}
@@ -127,21 +126,33 @@ export function PairTable({
             <MoreHorizontal {...Ism} />
           </IconButton>
           {menuOpen && (
-            <div className="kv-tools-menu">
-              <label>
-                <input
-                  type="checkbox"
-                  checked={showDescription}
-                  onChange={(e) => setShowDescription(e.target.checked)}
-                />
-                Show descriptions
-              </label>
-            </div>
+            <Menu className="kv-tools-menu" onClose={() => setMenuOpen(false)}>
+              {!lockKeys && (
+                <MenuItem
+                  icon={<TextCursorInput {...Ism} />}
+                  onClick={() => {
+                    setMenuOpen(false);
+                    openBulk();
+                  }}
+                >
+                  Edit as text
+                </MenuItem>
+              )}
+              <MenuItem
+                icon={showDescription ? <EyeOff {...Ism} /> : <Eye {...Ism} />}
+                onClick={() => {
+                  setMenuOpen(false);
+                  setDescriptionPick(!showDescription);
+                }}
+              >
+                {showDescription ? "Hide descriptions" : "Show descriptions"}
+              </MenuItem>
+            </Menu>
           )}
         </div>
       )}
-      <div className={`kv-head${showDescription ? " has-description" : ""}`}>
-        <span />
+      <div className={`kv-head${columns}`}>
+        {toggles && <span />}
         <span>{keyLabel}</span>
         <span>{valueLabel}</span>
         {showDescription && <span>Description</span>}
@@ -184,14 +195,16 @@ export function PairTable({
         // Hide trailing empty row only for locked path tables in snapshots.
         if (readOnly && isLast && lockKeys) return null;
         return (
-          <div className={rowClass} key={lockKeys || readOnly ? `${p.key}-${i}` : i}>
-            <input
-              type="checkbox"
-              checked={p.enabled !== false}
-              onChange={(e) => update(i, { enabled: e.target.checked })}
-              aria-label="Enable row"
-              disabled={frozen}
-            />
+          <div className={`kv-row${columns}`} key={lockKeys || readOnly ? `${p.key}-${i}` : i}>
+            {toggles && (
+              <input
+                type="checkbox"
+                checked={p.enabled !== false}
+                onChange={(e) => update(i, { enabled: e.target.checked })}
+                aria-label="Enable row"
+                disabled={frozen}
+              />
+            )}
             {keySuggestions?.length && !frozen ? (
               <SuggestInput
                 placeholder={keyLabel}
@@ -232,7 +245,11 @@ export function PairTable({
                 placeholder="Description"
                 value={p.description ?? ""}
                 readOnly={readOnly}
-                onChange={(e) => update(i, { description: e.target.value })}
+                onChange={(e) => {
+                  // Clearing the last description must not close the column being typed in.
+                  setDescriptionPick(true);
+                  update(i, { description: e.target.value });
+                }}
               />
             )}
             {!frozen ? (

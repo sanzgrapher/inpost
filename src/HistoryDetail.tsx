@@ -311,13 +311,7 @@ export function HistoryDetail({
         </p>
       )}
 
-      <div
-        className="editor-split dock-right"
-        style={{
-          gridTemplateColumns: "minmax(140px, 1fr) minmax(140px, 1fr)",
-          gridTemplateRows: "1fr",
-        }}
-      >
+      <div className="editor-split dock-right">
         <div className="request-pane">
           <Tabs
             label="Request"

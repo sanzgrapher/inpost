@@ -585,12 +585,14 @@ function parsePairs(json: string): Pair[] {
           value?: string;
           enabled?: boolean;
           type?: string;
+          description?: string;
         };
         return {
           key: o.key ?? "",
           value: o.value ?? "",
           enabled: o.enabled !== false,
           type: o.type === "file" ? "file" : "text",
+          description: o.description,
         };
       }
       return { key: "", value: "", enabled: true, type: "text" };
@@ -626,6 +628,7 @@ function pairsToJson(pairs: Pair[], withType = false): string {
         value: p.value,
         enabled: p.enabled !== false,
         ...(withType ? { type: p.type === "file" ? "file" : "text" } : {}),
+        ...(p.description ? { description: p.description } : {}),
       })),
   );
 }
@@ -683,7 +686,7 @@ function mergePathPairs(url: string, stored: Pair[]): Pair[] {
   const names = pathVarNames(url);
   return names.map((name) => {
     const found = stored.find((p) => p.key === name);
-    return { key: name, value: found?.value ?? "", enabled: true };
+    return { key: name, value: found?.value ?? "", enabled: true, description: found?.description };
   });
 }
 
@@ -5791,6 +5794,7 @@ function App() {
                     }))
                   }
                   keyLabel="Name"
+                  toggles={false}
                 />
               </div>
             </div>

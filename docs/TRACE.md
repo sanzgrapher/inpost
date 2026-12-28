@@ -77,6 +77,12 @@ Not filed: Timeline / Debug tabs, OAuth 1 / JWT, roles and presence (after sync,
 
 ## Trace log (newest first)
 
+### 2026-12-28 — Design fixes (branch `design-fixes`, merge with the next release)
+**User asked:** "Edit as text" covered the Description heading; descriptions could not be typed. Collect design fixes on one branch, unmerged until the next release.
+**Did:** Table actions are one `…` menu (Edit as text, Show descriptions). Descriptions are kept while typing, on save (`KvRow` in Rust dropped them too), after a URL edit and after Edit as text, which also keeps unticked rows unticked; the column opens by itself when a row has one. Removed the tick boxes from environments: variables are stored as name → value, so unticking never did anything. "Sent automatically" columns line up. A history entry stacks in narrow windows. The History copy button no longer covers the time.
+**Checked:** every screen at 640, 800, 1000 and 1360px for overlaps and cut text; typing, saving and reopening descriptions, with fake data; Rust tests and `npm run check`.
+**Needs next:** On release, retake site pictures that show "Edit as text" or environment tick boxes. "Export as OpenAPI 3.0" still writes 3.2.0 when folders are nested.
+
 ### 2026-12-28 — Script editor suggestions and output (branch `editor-suggestions`)
 **User asked:** The suggestion list is unreadable in the dark theme; it is not clear where script output is shown.
 **Did:** The CodeMirror tooltip had no theme rules, so its light defaults showed; it now uses the app's menu colors in both themes. The script editor suggests `inpost.*`, `pm.*` and `console.*` names from `src/scriptApi.ts`, whose self-check compares them with `script.js`. The Scripts hint names Console and Tests, and links to them after a send.

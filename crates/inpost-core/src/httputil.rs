@@ -34,6 +34,9 @@ pub struct KvRow {
     pub enabled: bool,
     #[serde(rename = "type", skip_serializing_if = "Option::is_none")]
     pub kind: Option<String>,
+    /// The user's own note on the row; never sent.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
 }
 
 fn scalar_text(v: &Value) -> String {
@@ -65,6 +68,7 @@ pub fn kv_rows(json: &str) -> Result<Vec<KvRow>, String> {
                 value: scalar_text(v),
                 enabled: true,
                 kind: None,
+                description: None,
             })
             .collect(),
         Value::Array(items) => items
@@ -76,6 +80,7 @@ pub fn kv_rows(json: &str) -> Result<Vec<KvRow>, String> {
                     value: a.get(1).map(scalar_text).unwrap_or_default(),
                     enabled: true,
                     kind: a.get(2).and_then(Value::as_str).map(str::to_string),
+                    description: None,
                 }),
                 Value::Object(o) => {
                     let flag = |k: &str| o.get(k).and_then(Value::as_bool);
@@ -93,6 +98,11 @@ pub fn kv_rows(json: &str) -> Result<Vec<KvRow>, String> {
                             .or_else(|| flag("active"))
                             .unwrap_or(true),
                         kind: o.get("type").and_then(Value::as_str).map(str::to_string),
+                        description: o
+                            .get("description")
+                            .and_then(Value::as_str)
+                            .filter(|d| !d.is_empty())
+                            .map(str::to_string),
                     })
                 }
                 _ => Err(format!("row {i} must be [key, value] or {{\"key\",\"value\"}}")),
@@ -643,6 +653,8 @@ mod tests {
             normalize_pairs(r#"[["avatar","a.png","file"]]"#).unwrap(),
             r#"[{"key":"avatar","value":"a.png","enabled":true,"type":"file"}]"#
         );
+        let noted = r#"[{"key":"page","value":"1","enabled":true,"description":"starts at 1"}]"#;
+        assert_eq!(normalize_pairs(noted).unwrap(), noted);
         // Form rows without a key yet survive a save, but blank ones don't.
         let half = r#"[{"key":"","value":"/a.png","enabled":true,"type":"file"},{"key":"","value":"x","enabled":true,"type":"text"}]"#;
         assert_eq!(normalize_pairs(half).unwrap(), half);

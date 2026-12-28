@@ -210,6 +210,7 @@ pub fn parse_curl(cmd: &str) -> Result<CurlImport, String> {
                     value: val.to_string(),
                     enabled: true,
                     kind: file.then(|| "file".to_string()),
+                    description: None,
                 });
             }
             "-u" | "--user" => {
@@ -268,7 +269,7 @@ pub fn parse_curl(cmd: &str) -> Result<CurlImport, String> {
             .filter(|p| !p.is_empty())
             .map(|p| {
                 let (k, v) = p.split_once('=').unwrap_or((p, ""));
-                KvRow { key: percent_decode(k), value: percent_decode(v), enabled: true, kind: None }
+                KvRow { key: percent_decode(k), value: percent_decode(v), enabled: true, kind: None, description: None }
             })
             .collect();
         body.clear();

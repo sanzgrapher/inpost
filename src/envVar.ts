@@ -69,7 +69,7 @@ export function substituteVars(
   });
 }
 
-type QueryPair = { key: string; value: string; enabled?: boolean };
+type QueryPair = { key: string; value: string; enabled?: boolean; description?: string };
 
 const emptyQuery = (): QueryPair => ({ key: "", value: "", enabled: true });
 
@@ -125,12 +125,21 @@ export function joinUrl(base: string, query: QueryPair[]): string {
   return qs ? `${base}?${qs}` : base;
 }
 
+/** Rows rebuilt from text (URL, "Edit as text") keep what the text can't say: description, tick. */
+export function keepRowMeta<T extends { key: string }>(prev: T[], next: T[]): T[] {
+  const left = [...prev];
+  return next.map((row) => {
+    const i = left.findIndex((p) => p.key === row.key);
+    return i < 0 ? row : { ...left.splice(i, 1)[0], ...row };
+  });
+}
+
 /**
  * URL-bar edit → Params table: take enabled rows from the URL, keep previously
  * disabled rows that aren't named in the new URL (same as headers / Postman).
  */
 export function mergeQueryFromUrl(prev: QueryPair[], fromUrl: QueryPair[]): QueryPair[] {
-  const enabled = fromUrl.filter((p) => p.key.trim());
+  const enabled = keepRowMeta(prev, fromUrl.filter((p) => p.key.trim()));
   const keys = new Set(enabled.map((p) => p.key));
   const disabled = prev.filter(
     (p) => p.enabled === false && p.key.trim() && !keys.has(p.key),
@@ -355,7 +364,7 @@ if (typeof process !== "undefined" && process.argv[1]?.includes("envVar")) {
   );
   const merged = mergeQueryFromUrl(
     [
-      { key: "x", value: "1", enabled: true },
+      { key: "x", value: "1", enabled: true, description: "page" },
       { key: "dbg", value: "1", enabled: false },
       emptyQuery(),
     ],
@@ -365,6 +374,19 @@ if (typeof process !== "undefined" && process.argv[1]?.includes("envVar")) {
     merged.some((p) => p.key === "x" && p.value === "9" && p.enabled !== false) &&
       merged.some((p) => p.key === "dbg" && p.enabled === false),
     "merge keeps disabled across URL edit",
+  );
+  console.assert(merged[0].description === "page", "merge keeps descriptions across URL edit");
+  const rows = keepRowMeta<QueryPair>(
+    [
+      { key: "a", value: "1", description: "first" },
+      { key: "a", value: "2", enabled: false, description: "second" },
+    ],
+    [{ key: "a", value: "9" }, { key: "a", value: "2" }, { key: "b", value: "" }],
+  );
+  console.assert(
+    rows.map((r) => `${r.value}:${r.description}:${r.enabled}`).join() ===
+      "9:first:undefined,2:second:false,:undefined:undefined",
+    "keepRowMeta matches repeated keys in order",
   );
 
   console.log("envVar self-check ok");
