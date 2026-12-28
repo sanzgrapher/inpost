@@ -3167,6 +3167,15 @@ body.sash-dragging .sidebar {
   color: #059669;
 }
 
+.script-console {
+  margin: 0;
+  padding: 12px 16px;
+  overflow: auto;
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .test-count.bad {
   color: #dc2626;
 }

@@ -22,6 +22,8 @@ type RequestRow = {
   extractorsJson?: string;
   /** Response tests: [{"key":"status","value":"200","enabled":true}] */
   testsJson?: string;
+  preRequestScript?: string;
+  postResponseScript?: string;
   sortOrder?: number;
 };
 
@@ -66,6 +68,13 @@ const descriptionParam = z
     "Markdown documentation for this request (OpenAPI operation.description). " +
       DOC_FIELD_GUIDE,
   );
+
+const SCRIPT_GUIDE = [
+  "Synchronous only. API: inpost.* (pm.* is the same object).",
+  "environment / globals: get, set, unset, has (saved); variables: get, set (this request only), replaceIn;",
+  "crypto.sha256(text, encoding), crypto.hmacSha256(key, text, encoding) with encoding hex | base64 | base64url; base64.encode/decode; console.log (returned as console).",
+  "NOT AVAILABLE: sendRequest, require, CryptoJS, timers, files, network. Unknown inpost.* names throw. Limit 5 seconds.",
+].join(" ");
 
 const requestFields = {
   headersJson: z
@@ -134,6 +143,26 @@ const requestFields = {
         "key = status | time (ms) | body | header <Name> | JSONPath. " +
         "value = x (equals) | != x | < n | <= n | > n | >= n | contains x | exists | missing; status also takes 2xx. {{vars}} work in value. " +
         "enabled:false rows are skipped. Results come back as tests: [{name, passed, message}].",
+    ),
+  preRequestScript: z
+    .string()
+    .optional()
+    .describe(
+      "JavaScript run before sending, for what {{vars}} can't do (signatures, computed values, conditions). " +
+        SCRIPT_GUIDE +
+        " Here inpost.request is editable: method, url, headers.add/upsert/remove, body.raw (json/text bodies; form fields: use variables.set + {{var}}). " +
+        "url, headers and body still contain {{vars}}; resolve with inpost.variables.replaceIn(text). An error stops the send. " +
+        'Example: inpost.request.headers.upsert("X-Signature", inpost.crypto.hmacSha256(inpost.environment.get("secret"), inpost.variables.replaceIn(inpost.request.body.raw)));',
+    ),
+  postResponseScript: z
+    .string()
+    .optional()
+    .describe(
+      "JavaScript run after testsJson and extractorsJson. Prefer those for simple checks and for saving a JSON field. " +
+        SCRIPT_GUIDE +
+        " Also inpost.response: code, status (text), responseTime, headers.get(name), text(), json(), to.have.status(200). " +
+        "inpost.test(name, fn) with inpost.expect(value) (chai style: to.equal, eql, include, property, above, below, match, oneOf, lengthOf, a, not …) adds rows to tests. " +
+        "An error shows as a failed test; the response is kept.",
     ),
 };
 
@@ -357,6 +386,8 @@ export function registerTools(server: McpServer) {
         queryJson: args.queryJson ?? "[]",
         extractorsJson: args.extractorsJson ?? "[]",
         testsJson: args.testsJson ?? "[]",
+        preRequestScript: args.preRequestScript ?? "",
+        postResponseScript: args.postResponseScript ?? "",
       };
       return toolText(await bridge("POST", "/v1/requests", row));
     },
@@ -511,7 +542,7 @@ export function registerTools(server: McpServer) {
       "Pass environmentId to run against that env for this call only (does NOT change the UI active env).",
       "Omit environmentId to use whatever is currently active.",
       "Optional vars: one-shot overrides for this call (not persisted); request extractorsJson still writes through to the saved env after a JSON response.",
-      "Result includes extracted: { var: value } for any extractors that fired, and tests: [{ name, passed, message }] from testsJson.",
+      "Result includes extracted: { var: value } saved by extractors and scripts, tests: [{ name, passed, message }] from testsJson and scripts, and console: script output lines.",
       "Compare Local vs Prod: call run_request twice with the same requestId and different environmentIds",
       "(from list_environments); compare status, resolvedUrl, and body in the two results.",
       "Both runs appear in History.",
@@ -547,8 +578,8 @@ export function registerTools(server: McpServer) {
     "run_folder",
     [
       "Run every request under a folder (and nested folders) in sidebar sortOrder.",
-      "Between steps, each request's extractorsJson writes into the chosen environment so later steps can use {{vars}}.",
-      "Each step lands in History. A step fails (ok: false) on a network error or a failed test (testsJson); a 4xx/5xx alone does not. stopOnError defaults true.",
+      "Between steps, each request's extractorsJson and scripts write into the chosen environment so later steps can use {{vars}}.",
+      "Each step lands in History. A step fails (ok: false) on a network error, a script error or a failed test; a 4xx/5xx alone does not. stopOnError defaults true.",
       "Returns { steps: [...], extracted: {...}, stoppedEarly }.",
     ].join(" "),
     {

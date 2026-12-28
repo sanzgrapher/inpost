@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from "react";
 import CodeMirror from "@uiw/react-codemirror";
+import { javascript } from "@codemirror/lang-javascript";
 import { json } from "@codemirror/lang-json";
 import {
   SearchQuery,
@@ -279,7 +280,7 @@ type Props = {
   value: string;
   onChange?: (value: string) => void;
   readOnly?: boolean;
-  language?: "json" | "text";
+  language?: "json" | "javascript" | "text";
   placeholder?: string;
   className?: string;
   /** When set, highlight `{{vars}}` and allow hover-edit. */
@@ -398,7 +399,7 @@ export function CodeEditor({
   const extensions = useMemo(() => {
     const exts: Extension[] = [
       ...findExt,
-      ...(language === "json" ? [json()] : []),
+      ...(language === "json" ? [json()] : language === "javascript" ? [javascript()] : []),
       EditorView.lineWrapping,
       ...(readOnly ? [EditorView.editable.of(false)] : []),
     ];
