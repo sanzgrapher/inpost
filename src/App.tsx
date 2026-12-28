@@ -92,8 +92,10 @@ import {
   Select,
   Switch,
   Tabs,
+  SaveLabel,
   Toast,
   useDialogs,
+  useFeedback,
 } from "./ui";
 import { loadTheme, saveTheme } from "./theme";
 import {
@@ -4461,6 +4463,13 @@ function App() {
     openEnvView(env.id);
   }
 
+  const [refreshState, runRefresh] = useFeedback(refreshExplorer, setError, 600);
+  const [saveState, runSave] = useFeedback(save, setError);
+  const [envSaveState, runEnvSave] = useFeedback(
+    async () => viewingEnv && saveEnv(viewingEnv),
+    setError,
+  );
+
   const shortcutHandlerRef = useRef<(e: KeyboardEvent) => void>(() => {});
   shortcutHandlerRef.current = (e: KeyboardEvent) => {
     const action = matchShortcut(e);
@@ -4473,7 +4482,7 @@ function App() {
         void send();
         break;
       case "save":
-        void save();
+        runSave();
         break;
       case "focusUrl":
         urlRef.current?.focus();
@@ -5110,11 +5119,12 @@ function App() {
                 </Button>
                 <span className="spacer" />
                 <IconButton
-                  label="Refresh"
+                  label={refreshState === "done" ? "Refreshed" : "Refresh"}
+                  aria-busy={refreshState === "busy"}
                   disabled={!workspaceId}
-                  onClick={() => void refreshExplorer()}
+                  onClick={runRefresh}
                 >
-                  <RefreshCw {...Ism} />
+                  {refreshState === "done" ? <Check {...Ism} /> : <RefreshCw {...Ism} />}
                 </IconButton>
                 <IconButton
                   label={anyFolderExpanded ? "Collapse all" : "Expand all"}
@@ -5699,9 +5709,9 @@ function App() {
                   <Button
                     size="sm"
                     variant="primary"
-                    onClick={() => void saveEnv(viewingEnv)}
+                    onClick={runEnvSave}
                   >
-                    Save
+                    <SaveLabel done={envSaveState === "done"} />
                   </Button>
                 </div>
               </div>
@@ -5930,8 +5940,8 @@ function App() {
                   </Button>
                 }
                 actions={
-                  <Button data-tip="Ctrl+S" onClick={() => void save()}>
-                    Save
+                  <Button data-tip="Ctrl+S" onClick={runSave}>
+                    <SaveLabel done={saveState === "done"} />
                   </Button>
                 }
               />

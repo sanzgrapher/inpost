@@ -90,6 +90,25 @@
   color: var(--text);
 }
 
+.ui-icon-btn[aria-busy="true"] > svg {
+  animation: ui-spin 0.6s linear infinite;
+}
+
+@keyframes ui-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+/* Wide enough for "Saved", so the button keeps its size. */
+.ui-save-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 56px;
+}
+
 /* Tabs */
 .ui-tabs {
   display: flex;

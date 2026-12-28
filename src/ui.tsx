@@ -39,6 +39,48 @@ export function Button({
   );
 }
 
+/**
+ * Feedback for an action with no visible result: "busy" while it runs (at least `minMs`, so a
+ * fast one is still seen), then "done" for a moment. Failures go to `onError`.
+ */
+export function useFeedback(
+  work: () => Promise<unknown>,
+  onError: (message: string) => void,
+  minMs = 0,
+) {
+  const [state, setState] = useState<"busy" | "done" | null>(null);
+  const latest = useRef(0);
+  async function run() {
+    const mine = ++latest.current;
+    const show = (s: typeof state) => mine === latest.current && setState(s);
+    show("busy");
+    try {
+      await Promise.all([work(), new Promise((r) => setTimeout(r, minMs))]);
+      show("done");
+      setTimeout(() => show(null), 1200);
+    } catch (e) {
+      show(null);
+      onError(String(e));
+    }
+  }
+  return [state, () => void run()] as const;
+}
+
+/** Save button label that confirms the save. */
+export function SaveLabel({ done }: { done: boolean }) {
+  return (
+    <span className="ui-save-label" role="status">
+      {done ? (
+        <>
+          <Check {...Ism} aria-hidden /> Saved
+        </>
+      ) : (
+        "Save"
+      )}
+    </span>
+  );
+}
+
 /** Icon-only button. `label` is both the tooltip and the accessible name. */
 export function IconButton({
   label,
