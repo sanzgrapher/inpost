@@ -77,6 +77,13 @@ Not filed: Timeline / Debug tabs, OAuth 1 / JWT, roles and presence (after sync,
 
 ## Trace log (newest first)
 
+### 2026-12-28 — Script editor suggestions and output (branch `editor-suggestions`)
+**User asked:** The suggestion list is unreadable in the dark theme; it is not clear where script output is shown.
+**Did:** The CodeMirror tooltip had no theme rules, so its light defaults showed; it now uses the app's menu colors in both themes. The script editor suggests `inpost.*`, `pm.*` and `console.*` names from `src/scriptApi.ts`, whose self-check compares them with `script.js`. The Scripts hint names Console and Tests, and links to them after a send.
+**Checked:** `tsc`, `npm run check`, screenshots in both themes at 1200px and 800px, with fake data.
+**Also fixed:** When a "Before request" script printed something and the send then failed, that output was lost. `execute_and_record` now adds it to any failed send's error, so the response pane, History and MCP all show it (test in `bridge.rs`).
+**Needs next:** Not released. No suggestions after a call such as `inpost.expect(x).to.`.
+
 ### 2026-12-28 — Docs list and tool rows
 **User asked:** Space at the sides of the MCP tool rows; the docs list's scrollbar sat on the rows; its section titles had no hierarchy.
 **Did:** Rows have side padding. The docs list has a separate strip for its scrollbar, shown only while in use; larger dark section titles, lighter links, a line between sections; the open page is always in view. `site.yml` publishes in its own job, because two runs failed when GitHub could not yet see the upload.

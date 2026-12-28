@@ -1054,10 +1054,7 @@ fn execute_and_record(
                 tests.extend(out.tests);
                 console.extend(out.console);
                 match out.error {
-                    // The error is all that MCP, history and the response pane keep, so the
-                    // script's output goes with it.
-                    Some(e) if console.is_empty() => stopped = Some(e),
-                    Some(e) => stopped = Some(format!("{e}\n\nConsole:\n{}", console.join("\n"))),
+                    Some(e) => stopped = Some(e),
                     None => {
                         locals = out.locals;
                         req.method = out.request.method;
@@ -1094,7 +1091,13 @@ fn execute_and_record(
             active_vars: sent_vars.clone(),
             global_vars: sent_global.clone(),
         }, db.trust_system_certs()?),
-    };
+    }
+    // The error is all that MCP, history and the response pane keep, so the script's output
+    // goes with it.
+    .map_err(|e| match console.is_empty() {
+        true => e,
+        false => format!("{e}\n\nConsole:\n{}", console.join("\n")),
+    });
 
     if let Ok(ref r) = result {
         // Before extractors, so `{{id}}` is the value that was sent, not the one just received.
@@ -1383,8 +1386,16 @@ mod tests {
         assert!(error.starts_with("Not sent. Pre-request script: Error: inpost.sendRequest"), "{error}");
         assert!(error.contains("(line 2)") && error.ends_with("Console:\nwhy"), "{error}");
         assert_eq!(sent.history.unwrap().error, Some(error));
-
         f.db.delete_request(&pre.id).unwrap();
+
+        // Nothing listens on port 1: the script worked, the send did not.
+        let down = f.add("down", json!({ "url": "http://127.0.0.1:1", "preRequestScript": "console.log('why')" }));
+        let sent = send_request(&f.db, &down.id).unwrap();
+        let error = sent.error.unwrap();
+        assert!(!error.starts_with("Not sent") && error.ends_with("\n\nConsole:\nwhy"), "{error}");
+        assert_eq!(sent.history.unwrap().error, Some(error));
+        f.db.delete_request(&down.id).unwrap();
+
         f.add("post", json!({ "postResponseScript": "nope()" }));
         f.add("never", json!({}));
         let run = run_collection(&f.db, &f.collection, None).unwrap();

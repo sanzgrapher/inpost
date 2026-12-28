@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from "react";
 import CodeMirror from "@uiw/react-codemirror";
-import { javascript } from "@codemirror/lang-javascript";
+import { completionPath, javascript, javascriptLanguage } from "@codemirror/lang-javascript";
 import { json } from "@codemirror/lang-json";
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { tags as t } from "@lezer/highlight";
@@ -27,6 +27,7 @@ import {
 } from "@codemirror/view";
 import { Prec, RangeSetBuilder, type Extension } from "@codemirror/state";
 import { pairsToMap, resolveVar } from "./envVar";
+import { scriptApi } from "./scriptApi";
 import {
   EnvVarPop,
   useEnvVarHover,
@@ -234,6 +235,37 @@ const themeExt: Extension[] = [
       color: "var(--muted)",
     },
     ".cm-placeholder": { color: "var(--faint)" },
+    ".cm-snippetField": { backgroundColor: "var(--pressed)" },
+    // The find panel draws its own border.
+    ".cm-panels": { backgroundColor: "var(--surface)", color: "var(--text)" },
+    ".cm-panels-top": { borderBottom: "none" },
+    // Tooltips: same look as .ui-menu / .ui-suggest-option in ui.css.
+    ".cm-tooltip": {
+      backgroundColor: "var(--raised)",
+      color: "var(--text)",
+      border: "1px solid var(--border)",
+      borderRadius: "var(--r-lg)",
+      boxShadow: "var(--shadow)",
+    },
+    ".cm-tooltip.cm-tooltip-autocomplete": {
+      padding: "4px",
+      "& > ul": { fontFamily: "var(--mono)", minWidth: "180px", maxHeight: "240px" },
+      "& > ul > li": {
+        padding: "0 8px",
+        lineHeight: "26px",
+        borderRadius: "var(--r-sm)",
+      },
+      "& > ul > li:hover": { backgroundColor: "var(--hover)" },
+      "& > ul > li[aria-selected]": { background: "var(--pressed)", color: "var(--text)" },
+    },
+    ".cm-completionIcon": { display: "none" },
+    ".cm-completionMatchedText": {
+      color: "var(--accent)",
+      fontWeight: "500",
+      textDecoration: "none",
+    },
+    ".cm-completionDetail": { color: "var(--muted)", fontStyle: "normal" },
+    "li[aria-selected] .cm-completionDetail": { color: "inherit" },
   }),
   syntaxHighlighting(
     HighlightStyle.define([
@@ -246,6 +278,23 @@ const themeExt: Extension[] = [
     ]),
   ),
 ];
+
+/** Offers the script API's names (`inpost.*`, `pm.*`, `console.*`) as you type. */
+function scriptSuggestions(afterResponse: boolean): Extension {
+  const api = scriptApi(afterResponse);
+  return javascriptLanguage.data.of({
+    autocomplete: (context: Parameters<typeof completionPath>[0]) => {
+      const at = completionPath(context);
+      const names = at && api.get(at.path.join(".").replace(/^pm\b/, "inpost"));
+      if (!names) return null;
+      return {
+        from: context.pos - at.name.length,
+        options: names.map((label) => ({ label, boost: 1 })),
+        validFor: /^\w*$/,
+      };
+    },
+  });
+}
 
 /** Find panel + Ctrl/Cmd+F (stops webview page-find when focus is in CM). */
 const findExt: Extension[] = [
@@ -321,7 +370,10 @@ type Props = {
   value: string;
   onChange?: (value: string) => void;
   readOnly?: boolean;
+  /** "javascript" is a request script. */
   language?: "json" | "javascript" | "text";
+  /** The script runs after the response, so suggest `inpost.response`. */
+  afterResponse?: boolean;
   placeholder?: string;
   className?: string;
   /** When set, highlight `{{vars}}` and allow hover-edit. */
@@ -410,6 +462,7 @@ export function CodeEditor({
   onChange,
   readOnly = false,
   language = "json",
+  afterResponse = false,
   placeholder,
   className,
   envHover,
@@ -441,7 +494,8 @@ export function CodeEditor({
     const exts: Extension[] = [
       ...themeExt,
       ...findExt,
-      ...(language === "json" ? [json()] : language === "javascript" ? [javascript()] : []),
+      ...(language === "json" ? [json()] : []),
+      ...(language === "javascript" ? [javascript(), scriptSuggestions(afterResponse)] : []),
       EditorView.lineWrapping,
       ...(readOnly ? [EditorView.editable.of(false)] : []),
     ];
@@ -457,7 +511,7 @@ export function CodeEditor({
       }),
     );
     return exts;
-  }, [language, readOnly, envHover, mapKey]);
+  }, [language, afterResponse, readOnly, envHover, mapKey]);
 
   return (
     <div

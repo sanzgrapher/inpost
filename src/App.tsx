@@ -1952,6 +1952,22 @@ function App() {
     (resTabPicked === "console" && !result?.console?.length)
       ? "body"
       : resTabPicked;
+  /** A response tab's name in a sentence; opens the tab once the last send gave it something. */
+  const resTabLink = (id: ResTab, label: string, count = 0) =>
+    count ? (
+      <button
+        type="button"
+        className="text-action"
+        onClick={() => {
+          setResponseHidden(false);
+          setResTab(id);
+        }}
+      >
+        {label} ({count})
+      </button>
+    ) : (
+      label
+    );
   const [envDrafts, setEnvDrafts] = useState<Record<string, Pair[]>>({});
   /** Dedicated environment editor (not under request Env tab). */
   const [envViewId, setEnvViewId] = useState<string | null>(
@@ -6302,12 +6318,15 @@ function App() {
                             onChange={setScriptField}
                           />
                           <p className="pane-hint">
-                            {f.hint} JavaScript with <code>inpost.*</code>; <code>pm.*</code> works too.
+                            {f.hint} Use <code>inpost.*</code> or <code>pm.*</code>. Output goes to{" "}
+                            {resTabLink("console", "Console", result?.console?.length)} and{" "}
+                            {resTabLink("tests", "Tests", result?.tests?.length)} in the response.
                           </p>
                           <div className="editor-fill">
                             <CodeEditor
                               value={draft[f.id] ?? ""}
                               language="javascript"
+                              afterResponse={f.id === "postResponseScript"}
                               placeholder={f.example}
                               onChange={(text) => setDraft({ ...draft, [f.id]: text })}
                             />
