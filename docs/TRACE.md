@@ -79,8 +79,9 @@ Not filed: Timeline / Debug tabs, OAuth 1 / JWT, roles and presence (after sync,
 
 ### 2026-12-28 — Release v0.1.6
 **User asked:** File agent access limits and hidden secrets as an issue for later; release what is on `main`.
-**Did:** Filed [#28](https://github.com/sanzgrapher/inpost/issues/28): read only / read and send / full access, secret values, private file permissions. Bumped to 0.1.6 and tagged it.
-**Needs next:** Update the Arch package and install it. Look at the macOS and Windows windows. README images still show the old look.
+**Did:** Filed [#28](https://github.com/sanzgrapher/inpost/issues/28): read only / read and send / full access, secret values, private file permissions. Bumped to 0.1.6, released (all four builds passed), updated the Arch package.
+**Checked:** the released Linux app opens 0.1.5 data (request, environment and history kept) and runs a script. Windows and macOS installers build but were not opened.
+**Needs next:** User installs the 0.1.6 Arch package. Look at the macOS and Windows windows. README images still show the old look.
 
 ### 2026-12-28 — Slim side rail
 **User asked:** The side rail's names take too much space; show them only while it is in use.
