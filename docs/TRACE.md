@@ -2,7 +2,7 @@
 
 **Purpose:** Living log so any new chat stays on track. Agents **read this first**, then **append** after each user request they work on.
 
-**Last updated:** 2026-12-28 (interface revamp on `ui-revamp`)
+**Last updated:** 2026-12-28 (interface revamp merged, #26)
 
 ---
 
@@ -11,7 +11,7 @@
 |---|---|
 | **Phase** | Phase 0 ✅ · Phase 1 MCP ✅ · Phase 2 ✅ · Local workspaces ✅ · Settings tab ✅ · Release pipeline ✅ |
 | **Next up** | Phase 3 sync-engine spike (PowerSync vs ElectricSQL) |
-| **UI revamp** | On branch `ui-revamp`, not merged or released. Colors, type and spacing live in `src/theme.css`; shared controls in `src/ui.tsx` |
+| **UI revamp** | Merged (#26), not released. Colors, type and spacing live in `src/theme.css`; shared controls in `src/ui.tsx` |
 | **Auto-update** | **A (notify-only)** ✅ — GitHub latest release check + toast / Settings Download. Full in-app install (B) still backlog |
 | **Release** | **v0.1.5** (keep running in the tray, one running copy, clearer MCP error) |
 | **OpenAPI MCP** | `import_openapi` / `export_openapi`: `summary` = request name; `tags` = folders (3.2 `parent` when nested) |
@@ -76,6 +76,11 @@ Not filed: Timeline / Debug tabs, OAuth 1 / JWT, roles and presence (after sync,
 ---
 
 ## Trace log (newest first)
+
+### 2026-12-28 — Agent prompt on the empty screen
+**User asked:** With no request open, offer a prompt that has the agent make the requests, instead of the manual way.
+**Did:** The empty screen shows a copyable prompt (`requestsPrompt` in `src/AgentConnect.tsx`, names the open workspace), then New request and Connect an agent. `PromptBox` is shared with setup. #26 is merged and the guide URL is live.
+**Needs next:** Have a real agent follow both prompts end to end. README images still show the old look.
 
 ### 2026-12-28 — Connect your agent page (`ui-revamp`)
 **User asked:** A clearer way to connect Claude Code, Grok Build, Codex and other agents; minimal, with details only for advanced users, and shown at first launch.

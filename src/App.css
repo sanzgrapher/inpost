@@ -1825,6 +1825,23 @@ body.sash-dragging .sidebar {
   margin: 0;
 }
 
+.empty-main .agent-prompt {
+  justify-self: stretch;
+  width: 100%;
+  max-width: 520px;
+  margin-inline: auto;
+  margin-top: 4px;
+  color: var(--text);
+  text-align: left;
+}
+
+.empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
 .empty-main h2 {
   color: var(--text);
   font-size: var(--fs-lg);
@@ -2549,6 +2566,8 @@ body.sash-dragging .sidebar {
 
 .agent-prompt {
   display: flex;
+  /* The one long line must not widen whatever holds the box. */
+  contain: inline-size;
   align-items: center;
   gap: 12px 16px;
   margin-top: 20px;

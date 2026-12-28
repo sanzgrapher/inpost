@@ -97,7 +97,15 @@ import {
   useDialogs,
   useFeedback,
 } from "./ui";
-import { AgentConnect, AGENTS, agentSetup, SETUP_GUIDE, Welcome } from "./AgentConnect";
+import {
+  AgentConnect,
+  AGENTS,
+  agentSetup,
+  PromptBox,
+  requestsPrompt,
+  SETUP_GUIDE,
+  Welcome,
+} from "./AgentConnect";
 import { AgentIcon } from "./AgentIcon";
 import { loadTheme, saveTheme } from "./theme";
 import {
@@ -5857,11 +5865,25 @@ function App() {
             />
           ) : !draft ? (
             <div className="empty-main">
-              <h2>No request open</h2>
-              <p>Create a request or open an environment from the sidebar.</p>
-              <Button variant="primary" onClick={() => void newRequest()}>
-                <Plus {...Ism} /> New request
-              </Button>
+              <h2>Let your agent add the requests</h2>
+              <p>Paste this into your coding agent, in the project whose API you want here.</p>
+              <PromptBox
+                text={requestsPrompt(workspaces.find((w) => w.id === workspaceId)?.name ?? "")}
+              />
+              <div className="empty-actions">
+                <Button onClick={() => void newRequest()}>
+                  <Plus {...Ism} /> New request
+                </Button>
+                <Button
+                  variant="ghost"
+                  onClick={() => {
+                    openSettings();
+                    setSettingsSection("mcp");
+                  }}
+                >
+                  Connect an agent
+                </Button>
+              </div>
             </div>
           ) : (
             <>
