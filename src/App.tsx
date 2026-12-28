@@ -374,16 +374,37 @@ function isSpecialTab(id: string) {
   );
 }
 
-function mcpCursorConfig(stdioPath: string): string {
+const MCP_NAME = import.meta.env.DEV ? "inpost-dev" : "inpost";
+
+const SETUP_GUIDE = "docs/agent-setup.md";
+
+/**
+ * `add` is the agent's own command for adding a server to every project; without it, JSON is
+ * shown. Keep in step with SETUP_GUIDE.
+ */
+const AGENTS: { id: string; label: string; add?: string; file?: string }[] = [
+  { id: "claude", label: "Claude Code", add: `claude mcp add --scope user ${MCP_NAME} --` },
+  { id: "codex", label: "Codex", add: `codex mcp add ${MCP_NAME} --` },
+  { id: "grok", label: "Grok Build", add: `grok mcp add ${MCP_NAME} --` },
+  { id: "gemini", label: "Gemini CLI", add: `gemini mcp add --scope user ${MCP_NAME}` },
+  { id: "opencode", label: "OpenCode", add: `opencode mcp add --global ${MCP_NAME} --` },
+  { id: "cursor", label: "Cursor", file: ".cursor/mcp.json" },
+  { id: "other", label: "Other" },
+];
+
+/** Pasted into any agent, which then sets itself up. */
+function setupPrompt(stdioPath: string): string {
+  return `Set up the Inpost MCP server for yourself. Follow this guide: https://raw.githubusercontent.com/${GITHUB_REPO}/main/${SETUP_GUIDE}
+
+Server name: ${MCP_NAME}
+Command: node "${stdioPath}"`;
+}
+
+function agentSetup(agent: (typeof AGENTS)[number], stdioPath: string): string {
+  // Quoted: the path has a space on macOS and often on Windows.
+  if (agent.add) return `${agent.add} node "${stdioPath}"`;
   return JSON.stringify(
-    {
-      mcpServers: {
-        [import.meta.env.DEV ? "inpost-dev" : "inpost"]: {
-          command: "node",
-          args: [stdioPath],
-        },
-      },
-    },
+    { mcpServers: { [MCP_NAME]: { command: "node", args: [stdioPath] } } },
     null,
     2,
   );
@@ -1360,9 +1381,23 @@ function SettingsView({
     "idle" | "checking" | "current" | "available" | "error"
   >("idle");
   const [updateAvail, setUpdateAvail] = useState<LatestRelease | null>(null);
-  const [copied, setCopied] = useState<"path" | "json" | "url" | "wsid" | null>(
+  const [copied, setCopied] = useState<"setup" | "prompt" | "url" | "wsid" | null>(
     null,
   );
+  const copiedTimer = useRef(0);
+  const [agentId, setAgentId] = useState(AGENTS[0].id);
+  const agent = AGENTS.find((x) => x.id === agentId)!;
+  const [lastAgentCall, setLastAgentCall] = useState<number | null>(null);
+  useEffect(() => {
+    if (section !== "mcp") return;
+    const check = () =>
+      invoke<McpLogEntry[]>("mcp_logs")
+        .then((l) => setLastAgentCall(l.length ? Math.max(...l.map((e) => e.at)) : null))
+        .catch(() => {});
+    void check();
+    const id = window.setInterval(check, 1500);
+    return () => window.clearInterval(id);
+  }, [section]);
   const [theme, setTheme] = useState(loadTheme);
   const [filter, setFilter] = useState("");
   const [trustSystemCerts, setTrustSystemCerts] = useState<boolean | null>(null);
@@ -1431,22 +1466,23 @@ function SettingsView({
   }
 
   async function copy(
-    kind: "path" | "json" | "url" | "wsid",
+    kind: "setup" | "prompt" | "url" | "wsid",
     text: string,
   ) {
     await navigator.clipboard.writeText(text);
     setCopied(kind);
-    window.setTimeout(() => setCopied(null), 1500);
+    window.clearTimeout(copiedTimer.current);
+    copiedTimer.current = window.setTimeout(() => setCopied(null), 1500);
   }
 
-  const sections: { id: SettingsAppSection; label: string; icon: ReactNode }[] = [
+  const sections: { id: SettingsAppSection; label: string; keywords?: string; icon: ReactNode }[] = [
     { id: "general", label: "General", icon: <SlidersHorizontal {...Ism} aria-hidden /> },
     { id: "shortcuts", label: "Keyboard", icon: <Keyboard {...Ism} aria-hidden /> },
-    { id: "mcp", label: "MCP", icon: <Hexagon {...Ism} aria-hidden /> },
+    { id: "mcp", label: "AI agents", keywords: "mcp claude codex grok gemini opencode cursor", icon: <Hexagon {...Ism} aria-hidden /> },
   ];
   const needle = filter.trim().toLowerCase();
   const visible = needle
-    ? sections.filter((s) => s.label.toLowerCase().includes(needle))
+    ? sections.filter((s) => `${s.label} ${s.keywords ?? ""}`.toLowerCase().includes(needle))
     : sections;
   const visibleWorkspaces = needle
     ? workspaces.filter(
@@ -1676,56 +1712,74 @@ function SettingsView({
         )}
         {section === "mcp" && (
           <>
-            <h2 className="settings-title">MCP</h2>
+            <h2 className="settings-title">AI agents</h2>
             <p className="pane-hint">
-              Lets AI agents use your collections. Keep Inpost open while an agent works.
+              Paste this prompt into Claude Code, Codex, Grok Build or any coding agent. It
+              connects itself to Inpost.
             </p>
-            <SettingsGroup title="Bridge">
+            <Button
+              className="agent-copy"
+              variant="primary"
+              disabled={!path}
+              onClick={() => path && void copy("prompt", setupPrompt(path))}
+            >
+              {copied === "prompt" ? <Check {...Ism} aria-hidden /> : <Copy {...Ism} aria-hidden />}
+              {copied === "prompt" ? "Copied, now paste it" : "Copy setup prompt"}
+            </Button>
+            <p className="agent-status" role="status">
+              <span className={`mcp-dot ${lastAgentCall ? "ok" : ""}`} aria-hidden />
+              {lastAgentCall
+                ? `Working. Last used by an agent at ${new Date(lastAgentCall).toLocaleTimeString()}`
+                : "No agent has used Inpost since it opened"}
+            </p>
+            <details className="agent-manual">
+              <summary>Set it up yourself</summary>
+              <Segmented
+                label="Your agent"
+                value={agentId}
+                options={AGENTS}
+                onChange={(id) => {
+                  setAgentId(id);
+                  setCopied(null);
+                }}
+              />
               <SettingsRow
                 title={
-                  mcpStatus == null
-                    ? "Checking…"
-                    : mcpStatus.running
-                      ? `Running on port ${mcpStatus.port}`
-                      : "Not running"
+                  agent.add
+                    ? "Run in a terminal"
+                    : agent.file
+                      ? `Add to ${agent.file} in your home folder`
+                      : "Add to your agent’s MCP config"
                 }
-                desc="The local endpoint the stdio script talks to."
-                code={mcpStatus?.bridgeUrl}
+                code={path ? agentSetup(agent, path) : "Loading…"}
               >
-                <Button size="sm" onClick={onOpenMcpLogs}>
-                  Show log
+                <Button
+                  size="sm"
+                  disabled={!path}
+                  onClick={() => path && void copy("setup", agentSetup(agent, path))}
+                >
+                  {copied === "setup" ? "Copied" : "Copy"}
                 </Button>
+              </SettingsRow>
+              <SettingsRow title="Local address" code={mcpStatus?.bridgeUrl ?? "Not running"}>
                 {mcpStatus && (
                   <Button size="sm" onClick={() => void copy("url", mcpStatus.bridgeUrl)}>
                     {copied === "url" ? "Copied" : "Copy"}
                   </Button>
                 )}
               </SettingsRow>
-            </SettingsGroup>
-            <SettingsGroup title="Connect an agent">
-              <SettingsRow
-                title="Stdio script"
-                desc="Point your MCP client at this file. It is refreshed each time Inpost starts."
-                code={path ?? "Loading…"}
-              >
-                <Button size="sm" disabled={!path} onClick={() => path && void copy("path", path)}>
-                  {copied === "path" ? "Copied" : "Copy"}
-                </Button>
-              </SettingsRow>
-              <SettingsRow
-                title="mcp.json"
-                desc="Paste into Cursor’s or another client’s MCP config."
-                code={path ? mcpCursorConfig(path) : "Loading…"}
-              >
+              <SettingsRow title="Help" desc="Needs Node.js. Restart your agent after adding Inpost.">
                 <Button
                   size="sm"
-                  disabled={!path}
-                  onClick={() => path && void copy("json", mcpCursorConfig(path))}
+                  onClick={() => void openUrl(`${REPO_URL}/blob/main/${SETUP_GUIDE}`)}
                 >
-                  {copied === "json" ? "Copied" : "Copy"}
+                  Read guide
+                </Button>
+                <Button size="sm" onClick={onOpenMcpLogs}>
+                  Show log
                 </Button>
               </SettingsRow>
-            </SettingsGroup>
+            </details>
           </>
         )}
         {selectedWsId != null &&

@@ -2524,15 +2524,17 @@ body.sash-dragging .sidebar {
 
 .settings-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 24px;
+  gap: 8px 24px;
   padding: 12px 0;
   border-top: 1px solid var(--border);
 }
 
+/* The controls drop below the text when there is no room for both. */
 .settings-row-text {
-  flex: 1;
+  flex: 1 1 180px;
   min-width: 0;
 }
 
@@ -2543,6 +2545,38 @@ body.sash-dragging .sidebar {
 
 .settings-row-title {
   line-height: 20px;
+}
+
+.agent-copy {
+  margin-top: 20px;
+}
+
+.agent-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+
+.agent-manual {
+  margin-top: 32px;
+}
+
+.agent-manual > summary {
+  width: fit-content;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.agent-manual > summary:hover {
+  color: var(--text);
+}
+
+.agent-manual .ui-seg {
+  flex-wrap: wrap;
+  margin: 12px 0;
 }
 
 .settings-row-error {

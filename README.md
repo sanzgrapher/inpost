@@ -63,18 +63,15 @@ The apps are not code-signed yet, so Windows and macOS warn you the first time. 
 
 ## Connect your AI agent
 
-You need [Node.js](https://nodejs.org) installed. Open Inpost once, then go to **Settings → MCP** and copy the ready-made config into your agent. It looks like this:
+You need [Node.js](https://nodejs.org) installed. Open Inpost, go to **Settings → AI agents**, choose **Copy setup prompt** and paste it into your agent. It follows [our setup guide](docs/agent-setup.md) and adds Inpost by itself.
 
-```json
-{
-  "mcpServers": {
-    "inpost": {
-      "command": "node",
-      "args": ["/full/path/to/com.inpost.desktop/mcp/stdio.mjs"]
-    }
-  }
-}
+To do it by hand, open **Set it up yourself** on the same page and pick your agent: Claude Code, Codex, Grok Build, Gemini CLI, OpenCode, Cursor or another MCP client. For Claude Code the command looks like this:
+
+```bash
+claude mcp add --scope user inpost -- node "/full/path/to/com.inpost.desktop/mcp/stdio.mjs"
 ```
+
+The page shows when an agent last used Inpost.
 
 Then ask for what you need:
 

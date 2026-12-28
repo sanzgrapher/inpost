@@ -23,7 +23,7 @@
 | **Run** | `npm run build:mcp && npm run tauri dev` (or `npm run tauri dev` which runs build:mcp first) |
 | **Check** | `npm run check` → `cargo test -p inpost-core` + `src/searchQuery.ts` / `src/shortcuts.ts` / `src/workspaceSession.ts` / `src/envVar.ts` / `src/envSync.ts` / `src/reqMeta.ts` / `src/tabClose.ts` self-checks |
 | **Dev MCP** | `inpost-dev` → `~/.local/share/com.inpost.desktop.dev/mcp/stdio.mjs`; installed app = `inpost` (see AGENTS.md) |
-| **MCP config** | Keep app open; point Cursor at `~/.local/share/com.inpost.desktop/mcp/stdio.mjs` (Linux) / `%APPDATA%\com.inpost.desktop\mcp\stdio.mjs` (Windows) — or copy from **Settings → MCP** |
+| **MCP config** | Keep app open; point Cursor at `~/.local/share/com.inpost.desktop/mcp/stdio.mjs` (Linux) / `%APPDATA%\com.inpost.desktop\mcp\stdio.mjs` (Windows) — or copy from **Settings → AI agents** |
 
 ### Key docs
 - [PRD.md](./PRD.md) — product scope & phases  
@@ -76,6 +76,12 @@ Not filed: Timeline / Debug tabs, OAuth 1 / JWT, roles and presence (after sync,
 ---
 
 ## Trace log (newest first)
+
+### 2026-12-28 — Connect your agent page (`ui-revamp`)
+**User asked:** A clearer way to connect Claude Code, Grok Build, Codex and other agents; minimal, with details only for advanced users.
+**Did:** Settings → MCP is now **AI agents**: one button copies a prompt that has the agent follow `docs/agent-setup.md` (the pattern Cloudflare and Mintlify use), and a line shows when an agent last called. Commands per agent (`AGENTS` in `src/App.tsx`), address, log and guide sit in a closed "Set it up yourself". README updated.
+**Checked:** `mcp add` run for Claude Code, Codex, Grok Build and OpenCode in throwaway homes, also with a space in the path. Gemini CLI follows its docs only (not installed here). The prompt has not been run by an agent end to end; its guide URL is live once this is on `main`.
+**Needs next:** Review and merge PR #26.
 
 ### 2026-12-28 — Click feedback (`ui-revamp`)
 **User asked:** Refresh feels like nothing happened when clicked; make the whole app respond.
