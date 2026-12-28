@@ -1,0 +1,191 @@
+/* Design tokens. Components use these names only; no raw colors, sizes or radii elsewhere. */
+:root {
+  /* Surfaces, back to front */
+  --chrome: #ebebe9;
+  --bg: #f6f6f5;
+  --surface: #ffffff;
+  --raised: #ffffff;
+  --hover: rgba(20, 20, 15, 0.055);
+  --pressed: rgba(20, 20, 15, 0.09);
+  --border: #dcdcd9;
+  --border-strong: #bfbfbb;
+
+  --text: #1c1c1a;
+  --muted: #5c5c58;
+  --faint: #6c6c67;
+
+  /* accent = text and lines, accent-fill = behind white text */
+  --accent: #1d5bc4;
+  --accent-fill: #1d5bc4;
+  --accent-fill-hover: #164aa3;
+  --accent-soft: #e3ebf9;
+  --on-fill: #ffffff;
+
+  --ok: #17704a;
+  --ok-soft: #e0f1e7;
+  --warn: #875300;
+  --warn-soft: #faeed5;
+  --bad: #b3291f;
+  --bad-fill: #b3291f;
+  --bad-fill-hover: #931f17;
+  --bad-soft: #fae6e3;
+  --patch: #6f3fae;
+  --string: #17704a;
+  --number: #9a4a00;
+  --mark: #ffe27a;
+
+  --ring: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent);
+  --shadow: 0 8px 24px rgba(20, 20, 15, 0.14), 0 1px 3px rgba(20, 20, 15, 0.1);
+  --overlay: rgba(20, 20, 15, 0.4);
+
+  /* Type: 11 labels · 12 secondary · 13 default · 15 headings · 20 page title */
+  --fs-xs: 11px;
+  --fs-sm: 12px;
+  --fs-md: 13px;
+  --fs-lg: 15px;
+  --fs-xl: 20px;
+
+  --r-sm: 3px;
+  --r: 5px;
+  --r-lg: 8px;
+
+  /* Control heights */
+  --h-sm: 26px;
+  --h: 32px;
+
+  /* Latin mono first; CJK/emoji fall through so ja/ko/zh don't tofu */
+  --mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas,
+    "Noto Sans CJK JP", "Noto Sans CJK KR", "Noto Sans CJK SC",
+    "Yu Gothic UI", "Malgun Gothic", "Microsoft YaHei UI",
+    "Hiragino Sans", "Apple SD Gothic Neo", "PingFang SC",
+    "Segoe UI Emoji", "Apple Color Emoji", monospace;
+  --sans: "IBM Plex Sans", "Segoe UI", "Yu Gothic UI", "Malgun Gothic",
+    "Microsoft YaHei UI", "Hiragino Sans", "Apple SD Gothic Neo",
+    "PingFang SC", "Noto Sans CJK JP", sans-serif;
+
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --chrome: #151514;
+  --bg: #1b1b1a;
+  --surface: #212120;
+  --raised: #2a2a28;
+  --hover: rgba(255, 255, 245, 0.06);
+  --pressed: rgba(255, 255, 245, 0.1);
+  --border: #353533;
+  --border-strong: #50504c;
+
+  --text: #e8e8e4;
+  --muted: #a8a8a2;
+  --faint: #94948e;
+
+  --accent: #82aef5;
+  --accent-fill: #2c66cb;
+  --accent-fill-hover: #3a75dc;
+  --accent-soft: #263550;
+
+  --ok: #6fc598;
+  --ok-soft: #1c3528;
+  --warn: #dfb163;
+  --warn-soft: #3a2f19;
+  --bad: #f28d83;
+  --bad-fill: #b53a30;
+  --bad-fill-hover: #c94a3f;
+  --bad-soft: #42241f;
+  --patch: #bc9aeb;
+  --string: #8fcfa9;
+  --number: #e3a56b;
+  --mark: #6a5714;
+
+  --shadow: 0 8px 28px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 245, 0.04);
+  --overlay: rgba(0, 0, 0, 0.55);
+
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+}
+
+body {
+  font-family: var(--sans);
+  font-size: var(--fs-md);
+  line-height: 1.4;
+  color: var(--text);
+  background: var(--bg);
+  accent-color: var(--accent-fill);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+::placeholder {
+  color: var(--faint);
+  opacity: 1;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
+}
+
+/* One keyboard focus style everywhere. Text fields show focus on their border instead. */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+input:focus-visible:not([type="checkbox"], [type="radio"]),
+textarea:focus-visible,
+.cm-editor :focus-visible {
+  outline: none;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border: 3px solid transparent;
+  border-radius: 6px;
+  background-clip: padding-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--faint);
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

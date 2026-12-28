@@ -1,14 +1,5 @@
 /* Inpost UI kit — shared surfaces, fields, menus, dialogs */
 
-:root {
-  --ui-radius: 10px;
-  --ui-radius-sm: 7px;
-  --ui-shadow: 0 16px 40px rgba(15, 23, 42, 0.18);
-  --ui-shadow-sm: 0 4px 14px rgba(15, 23, 42, 0.1);
-  --ui-ring: 0 0 0 3px rgba(37, 99, 235, 0.2);
-  --ui-overlay: rgba(15, 23, 42, 0.45);
-}
-
 /* —— Buttons —— */
 .ui-btn {
   display: inline-flex;
@@ -17,9 +8,9 @@
   gap: 6px;
   height: 32px;
   padding: 0 12px;
-  border-radius: var(--ui-radius-sm);
+  border-radius: var(--r);
   border: 1px solid transparent;
-  font-size: 13px;
+  font-size: var(--fs-md);
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
@@ -32,12 +23,12 @@
 }
 
 .ui-btn-primary {
-  background: var(--accent);
-  color: #fff;
+  background: var(--accent-fill);
+  color: var(--on-fill);
 }
 
 .ui-btn-primary:hover:not(:disabled) {
-  background: #1d4ed8;
+  background: var(--accent-fill);
 }
 
 .ui-btn-secondary {
@@ -47,16 +38,16 @@
 }
 
 .ui-btn-secondary:hover:not(:disabled) {
-  background: var(--sidebar);
+  background: var(--bg);
 }
 
 .ui-btn-danger {
-  background: var(--delete);
-  color: #fff;
+  background: var(--bad);
+  color: var(--on-fill);
 }
 
 .ui-btn-danger:hover:not(:disabled) {
-  background: #b91c1c;
+  background: var(--bad);
 }
 
 .ui-btn-ghost {
@@ -65,14 +56,14 @@
 }
 
 .ui-btn-ghost:hover:not(:disabled) {
-  background: var(--sidebar);
+  background: var(--bg);
   color: var(--text);
 }
 
 .ui-btn-sm {
   height: 28px;
   padding: 0 10px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 
 /* —— Fields —— */
@@ -83,7 +74,7 @@
 }
 
 .ui-label {
-  font-size: 12px;
+  font-size: var(--fs-sm);
   font-weight: 600;
   color: var(--muted);
 }
@@ -92,7 +83,7 @@
   height: 36px;
   padding: 0 12px;
   border: 1px solid var(--border-strong);
-  border-radius: var(--ui-radius-sm);
+  border-radius: var(--r);
   background: var(--surface);
   outline: none;
   transition: border-color 0.12s ease, box-shadow 0.12s ease;
@@ -100,11 +91,11 @@
 
 .ui-input:focus {
   border-color: var(--accent);
-  box-shadow: var(--ui-ring);
+  box-shadow: 0 0 0 1px var(--accent);
 }
 
 .ui-input::placeholder {
-  color: #9ca3af;
+  color: var(--faint);
 }
 
 /* —— Select —— */
@@ -122,7 +113,7 @@
   gap: 8px;
   padding: 0 10px;
   border: 1px solid var(--border-strong);
-  border-radius: var(--ui-radius-sm);
+  border-radius: var(--r);
   background: var(--surface);
   cursor: pointer;
   text-align: left;
@@ -136,12 +127,12 @@
 }
 
 .ui-select-trigger:hover:not(:disabled) {
-  border-color: #9ca3af;
+  border-color: var(--border-strong);
 }
 
 .ui-select-trigger.open {
   border-color: var(--accent);
-  box-shadow: var(--ui-ring);
+  box-shadow: 0 0 0 1px var(--accent);
 }
 
 .ui-select-value {
@@ -150,7 +141,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   font-weight: 500;
 }
 
@@ -168,10 +159,10 @@
   max-height: 220px;
   overflow: auto;
   padding: 4px;
-  background: var(--surface);
+  background: var(--raised);
   border: 1px solid var(--border);
-  border-radius: var(--ui-radius);
-  box-shadow: var(--ui-shadow-sm);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow);
 }
 
 .ui-select-option {
@@ -182,10 +173,10 @@
   text-align: left;
   padding: 7px 10px;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--r);
   background: transparent;
   cursor: pointer;
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 
 .ui-select-option:hover,
@@ -204,7 +195,7 @@
 .ui-suggest > input {
   width: 100%;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--r);
   padding: 8px 10px;
   background: var(--surface);
   font: inherit;
@@ -214,13 +205,13 @@
 .ui-suggest > input:focus {
   outline: none;
   border-color: var(--accent);
-  box-shadow: var(--ui-ring);
+  box-shadow: 0 0 0 1px var(--accent);
 }
 
 .ui-suggest.invalid > input,
 .ui-suggest.invalid > input:focus {
-  border-color: #dc2626;
-  box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.15);
+  border-color: var(--bad);
+  box-shadow: 0 0 0 1px var(--bad);
 }
 
 .ui-suggest-menu {
@@ -231,8 +222,8 @@
   padding: 4px;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: var(--ui-radius);
-  box-shadow: var(--ui-shadow-sm);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow);
 }
 
 .ui-suggest-option {
@@ -241,10 +232,10 @@
   text-align: left;
   padding: 7px 10px;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--r);
   background: transparent;
   cursor: pointer;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   font-family: var(--mono, ui-monospace, monospace);
   color: var(--text);
   white-space: nowrap;
@@ -259,10 +250,10 @@
 }
 
 .ui-suggest-option mark {
-  background: #fef08a;
+  background: var(--mark);
   color: inherit;
   padding: 0 1px;
-  border-radius: 2px;
+  border-radius: var(--r-sm);
 }
 
 /* —— Modal —— */
@@ -273,17 +264,17 @@
   display: grid;
   place-items: center;
   padding: 24px;
-  background: var(--ui-overlay);
+  background: var(--overlay);
   backdrop-filter: blur(2px);
   animation: ui-fade 0.12s ease;
 }
 
 .ui-modal {
   width: min(420px, 100%);
-  background: var(--surface);
+  background: var(--raised);
   border: 1px solid var(--border);
-  border-radius: 14px;
-  box-shadow: var(--ui-shadow);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow);
   overflow: hidden;
   animation: ui-pop 0.14s ease;
 }
@@ -306,8 +297,8 @@
 
 .ui-modal-title {
   margin: 0;
-  font-size: 16px;
-  font-weight: 700;
+  font-size: var(--fs-lg);
+  font-weight: 600;
   letter-spacing: -0.01em;
 }
 
@@ -315,7 +306,7 @@
   width: 28px;
   height: 28px;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--r);
   background: transparent;
   color: var(--muted);
   cursor: pointer;
@@ -326,14 +317,14 @@
 }
 
 .ui-modal-close:hover {
-  background: var(--sidebar);
+  background: var(--bg);
   color: var(--text);
 }
 
 .ui-modal-body {
   padding: 14px 16px 8px;
   color: var(--text);
-  font-size: 13px;
+  font-size: var(--fs-md);
   line-height: 1.45;
 }
 

@@ -16,7 +16,7 @@ import { createPortal } from "react-dom";
 import { ChevronDown, X } from "lucide-react";
 import "./ui.css";
 
-const Ism = { size: 12, strokeWidth: 1.75 } as const;
+const Ism = { size: 14, strokeWidth: 1.75 } as const;
 
 type BtnVariant = "primary" | "secondary" | "danger" | "ghost";
 
@@ -36,6 +36,277 @@ export function Button({
       className={`ui-btn ui-btn-${variant} ${size === "sm" ? "ui-btn-sm" : ""} ${className}`.trim()}
       {...props}
     />
+  );
+}
+
+/** Icon-only button. `label` is both the tooltip and the accessible name. */
+export function IconButton({
+  label,
+  active,
+  className = "",
+  children,
+  ...props
+}: React.ButtonHTMLAttributes<HTMLButtonElement> & { label: string; active?: boolean }) {
+  return (
+    <button
+      type="button"
+      className={`ui-icon-btn ${active ? "active" : ""} ${className}`.trim()}
+      data-tip={label}
+      aria-label={label}
+      {...props}
+    >
+      {children}
+    </button>
+  );
+}
+
+/** Left/Right (or Up/Down) moves between the buttons of a group and activates them. */
+function arrowSelect(e: React.KeyboardEvent<HTMLElement>) {
+  const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+  if (!step) return;
+  const items = [...e.currentTarget.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")];
+  const at = items.indexOf(document.activeElement as HTMLButtonElement);
+  if (at < 0) return;
+  e.preventDefault();
+  const next = items[(at + step + items.length) % items.length];
+  next.focus();
+  next.click();
+}
+
+export type TabItem<T extends string> = {
+  id: T;
+  label: string;
+  /** Small text after the label: a count, or a word such as “Bearer”. */
+  note?: ReactNode;
+  tone?: "ok" | "bad";
+};
+
+export function Tabs<T extends string>({
+  label,
+  value,
+  items,
+  onChange,
+}: {
+  label: string;
+  value: T;
+  items: TabItem<T>[];
+  onChange: (id: T) => void;
+}) {
+  return (
+    <div className="ui-tabs" role="tablist" aria-label={label} onKeyDown={arrowSelect}>
+      {items.map((t) => (
+        <button
+          key={t.id}
+          type="button"
+          role="tab"
+          aria-selected={t.id === value}
+          tabIndex={t.id === value ? 0 : -1}
+          onClick={() => onChange(t.id)}
+        >
+          {t.label}
+          {t.note ? <span className={`ui-tab-note ${t.tone ?? ""}`}>{t.note}</span> : null}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Pick one of a few options. */
+export function Segmented<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+  disabled,
+}: {
+  label: string;
+  value: T;
+  options: { id: T; label: string; disabled?: boolean; mark?: boolean }[];
+  onChange: (id: T) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <div className="ui-seg" role="radiogroup" aria-label={label} onKeyDown={arrowSelect}>
+      {options.map((o) => (
+        <button
+          key={o.id}
+          type="button"
+          role="radio"
+          aria-checked={o.id === value}
+          tabIndex={o.id === value ? 0 : -1}
+          disabled={disabled || o.disabled}
+          onClick={() => onChange(o.id)}
+        >
+          {o.label}
+          {o.mark ? <span className="ui-dot" /> : null}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function Switch({
+  label,
+  checked,
+  onChange,
+}: {
+  label: string;
+  /** null = still loading */
+  checked: boolean | null;
+  onChange: (on: boolean) => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      className="ui-switch"
+      aria-label={label}
+      aria-checked={checked === true}
+      disabled={checked === null}
+      onClick={() => onChange(!checked)}
+    >
+      <span />
+    </button>
+  );
+}
+
+export function Kbd({ keys }: { keys: string[] }) {
+  return (
+    <span className="ui-kbd">
+      {keys.map((k) => (
+        <kbd key={k}>{k}</kbd>
+      ))}
+    </span>
+  );
+}
+
+/** Menu surface: focus moves in on open, arrows move, Escape closes. */
+export function Menu({
+  className = "",
+  style,
+  onClose,
+  children,
+}: {
+  className?: string;
+  style?: CSSProperties;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const from = document.activeElement as HTMLElement | null;
+    const menu = ref.current;
+    menu?.focus();
+    return () => {
+      // Give focus back, unless the chosen action already moved it.
+      const at = document.activeElement;
+      if (!at || at === document.body || menu?.contains(at)) from?.focus();
+    };
+  }, []);
+  return (
+    <div
+      ref={ref}
+      className={`ui-menu ${className}`.trim()}
+      role="menu"
+      tabIndex={-1}
+      style={style}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          e.stopPropagation();
+          onClose();
+          return;
+        }
+        if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+        e.preventDefault();
+        const items = [
+          ...e.currentTarget.querySelectorAll<HTMLButtonElement>("button:not(:disabled)"),
+        ];
+        const at = items.indexOf(document.activeElement as HTMLButtonElement);
+        const next =
+          e.key === "ArrowDown" ? at + 1 : at < 0 ? items.length - 1 : at - 1 + items.length;
+        items[next % items.length]?.focus();
+      }}
+    >
+      {children}
+    </div>
+  );
+}
+
+export function MenuItem({
+  icon,
+  shortcut,
+  danger,
+  disabled,
+  onClick,
+  children,
+}: {
+  icon?: ReactNode;
+  shortcut?: string;
+  danger?: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      role="menuitem"
+      className={danger ? "danger" : undefined}
+      disabled={disabled}
+      onClick={onClick}
+    >
+      <span className="ui-menu-icon" aria-hidden>
+        {icon}
+      </span>
+      {children}
+      {shortcut && <span className="ui-menu-key">{shortcut}</span>}
+    </button>
+  );
+}
+
+export function MenuSep() {
+  return <div className="ui-menu-sep" role="separator" />;
+}
+
+/** Corner message with an optional action. Place inside `.ui-toasts`. */
+export function Toast({
+  icon,
+  title,
+  detail,
+  error,
+  action,
+  onClose,
+}: {
+  icon?: ReactNode;
+  title: string;
+  detail: string;
+  error?: string;
+  action?: { label: string; onClick: () => void };
+  onClose: () => void;
+}) {
+  return (
+    <div className="ui-toast" role="status">
+      {icon}
+      <div className="ui-toast-text">
+        <strong>{title}</strong>
+        <span className="muted" data-tip={detail}>
+          {detail}
+        </span>
+        {error && (
+          <span className="ui-toast-error" role="alert">
+            {error}
+          </span>
+        )}
+      </div>
+      {action && (
+        <Button size="sm" variant="secondary" onClick={action.onClick}>
+          {action.label}
+        </Button>
+      )}
+      <IconButton label="Dismiss" onClick={onClose}>
+        <X {...Ism} />
+      </IconButton>
+    </div>
   );
 }
 
@@ -399,14 +670,9 @@ export function Modal({
       >
         <div className="ui-modal-head">
           <h2 className="ui-modal-title">{title}</h2>
-          <button
-            type="button"
-            className="ui-modal-close"
-            aria-label="Close"
-            onClick={onClose}
-          >
+          <IconButton label="Close" onClick={onClose}>
             <X {...Ism} />
-          </button>
+          </IconButton>
         </div>
         <div className="ui-modal-body">{children}</div>
         {footer && <div className="ui-modal-foot">{footer}</div>}

@@ -180,7 +180,7 @@ fn delete_environment(
     state.delete_environment(&id)
 }
 
-#[tauri::command]
+#[tauri::command(async)] // off the main thread, so the window keeps painting
 fn send_request(
     state: tauri::State<'_, Arc<Db>>,
     request_id: String,
@@ -285,7 +285,7 @@ fn parse_curl(command: String) -> Result<inpost_core::curl::CurlImport, String> 
     inpost_core::curl::parse_curl(&command)
 }
 
-#[tauri::command]
+#[tauri::command(async)] // off the main thread, so the window keeps painting
 fn run_folder(
     state: tauri::State<'_, Arc<Db>>,
     folder_id: String,
@@ -294,7 +294,7 @@ fn run_folder(
     bridge::run_folder(&state, &folder_id, environment_id.as_deref())
 }
 
-#[tauri::command]
+#[tauri::command(async)] // off the main thread, so the window keeps painting
 fn run_collection(
     state: tauri::State<'_, Arc<Db>>,
     collection_id: String,

@@ -2182,7 +2182,7 @@ function App() {
   const [urlEdit, setUrlEdit] = useState<string | null>(null);
   const [result, setResult] = useState<SendResult | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [sending, setSending] = useState(false);
+  const [sendingIds, setSendingIds] = useState<string[]>([]);
   const [reqTab, setReqTab] = useState<ReqTab>("params");
   const [scriptField, setScriptField] = useState<ScriptField>("preRequestScript");
   const [resTabPicked, setResTab] = useState<ResTab>("body");
@@ -2271,6 +2271,12 @@ function App() {
   const [selectedId, setSelectedId] = useState<string | null>(
     () => bootSession.selectedId,
   );
+  const sending = !!selectedId && sendingIds.includes(selectedId);
+  // Current values for work that finishes after the user has moved on.
+  const selectedRef = useRef(selectedId);
+  selectedRef.current = selectedId;
+  const workspaceRef = useRef(workspaceId);
+  workspaceRef.current = workspaceId;
 
   // Keep the active tab visible when switching or opening beyond the edge.
   useEffect(() => {
@@ -3905,30 +3911,44 @@ function App() {
       setError("WebSocket send isn’t wired yet — HTTP only for now.");
       return;
     }
-    setSending(true);
+    const id = draft.id;
+    if (sendingIds.includes(id)) return;
+    setSendingIds((s) => [...s, id]);
     setError(null);
     setViewingHistoryId(null);
+    // The window stays usable while waiting, so the user may have moved on by the time this lands.
+    const finish = (res: SendResult | null, failed: string | null) => {
+      if (selectedRef.current === id) {
+        setError(failed);
+        setResult(res);
+        setResTab("body");
+      } else {
+        setTabCache((c) =>
+          c[id] ? { ...c, [id]: { ...c[id], result: res, error: failed } } : c,
+        );
+      }
+    };
     try {
       const saved = await save();
       if (!saved) return;
       const { result: res, error: failed, tests, console, history: entry } =
         await invoke<SendOutcome>("send_request", { requestId: saved.id });
-      setError(failed);
-      setResult(res && { ...res, tests, console, historyId: entry?.id });
-      setResTab("body");
+      if (workspaceRef.current !== workspaceId) return;
+      finish(res && { ...res, tests, console, historyId: entry?.id }, failed);
       if (entry) {
         setHistory((h) => [entry, ...h].slice(0, 100));
-        setRequestHistory((h) => [entry, ...h].slice(0, 50));
         setHistCache((c) => ({ ...c, [entry.id]: entry }));
-        setViewingHistoryId(entry.id);
+        if (selectedRef.current === id) {
+          setRequestHistory((h) => [entry, ...h].slice(0, 50));
+          setViewingHistoryId(entry.id);
+        }
       }
       // Extract and scripts may have changed variables.
       await refreshEnvs();
     } catch (e) {
-      setError(String(e));
-      setResult(null);
+      if (workspaceRef.current === workspaceId) finish(null, String(e));
     } finally {
-      setSending(false);
+      setSendingIds((s) => s.filter((x) => x !== id));
     }
   }
 
