@@ -97,6 +97,8 @@ import {
   useDialogs,
   useFeedback,
 } from "./ui";
+import { AgentConnect, AGENTS, agentSetup, SETUP_GUIDE, Welcome } from "./AgentConnect";
+import { AgentIcon } from "./AgentIcon";
 import { loadTheme, saveTheme } from "./theme";
 import {
   diffTokens,
@@ -371,42 +373,6 @@ function isSpecialTab(id: string) {
     id === SETTINGS_ID ||
     id.startsWith(COLDOC_PREFIX) ||
     id.startsWith(HIST_PREFIX)
-  );
-}
-
-const MCP_NAME = import.meta.env.DEV ? "inpost-dev" : "inpost";
-
-const SETUP_GUIDE = "docs/agent-setup.md";
-
-/**
- * `add` is the agent's own command for adding a server to every project; without it, JSON is
- * shown. Keep in step with SETUP_GUIDE.
- */
-const AGENTS: { id: string; label: string; add?: string; file?: string }[] = [
-  { id: "claude", label: "Claude Code", add: `claude mcp add --scope user ${MCP_NAME} --` },
-  { id: "codex", label: "Codex", add: `codex mcp add ${MCP_NAME} --` },
-  { id: "grok", label: "Grok Build", add: `grok mcp add ${MCP_NAME} --` },
-  { id: "gemini", label: "Gemini CLI", add: `gemini mcp add --scope user ${MCP_NAME}` },
-  { id: "opencode", label: "OpenCode", add: `opencode mcp add --global ${MCP_NAME} --` },
-  { id: "cursor", label: "Cursor", file: ".cursor/mcp.json" },
-  { id: "other", label: "Other" },
-];
-
-/** Pasted into any agent, which then sets itself up. */
-function setupPrompt(stdioPath: string): string {
-  return `Set up the Inpost MCP server for yourself. Follow this guide: https://raw.githubusercontent.com/${GITHUB_REPO}/main/${SETUP_GUIDE}
-
-Server name: ${MCP_NAME}
-Command: node "${stdioPath}"`;
-}
-
-function agentSetup(agent: (typeof AGENTS)[number], stdioPath: string): string {
-  // Quoted: the path has a space on macOS and often on Windows.
-  if (agent.add) return `${agent.add} node "${stdioPath}"`;
-  return JSON.stringify(
-    { mcpServers: { [MCP_NAME]: { command: "node", args: [stdioPath] } } },
-    null,
-    2,
   );
 }
 
@@ -1381,23 +1347,12 @@ function SettingsView({
     "idle" | "checking" | "current" | "available" | "error"
   >("idle");
   const [updateAvail, setUpdateAvail] = useState<LatestRelease | null>(null);
-  const [copied, setCopied] = useState<"setup" | "prompt" | "url" | "wsid" | null>(
+  const [copied, setCopied] = useState<"setup" | "url" | "wsid" | null>(
     null,
   );
   const copiedTimer = useRef(0);
   const [agentId, setAgentId] = useState(AGENTS[0].id);
   const agent = AGENTS.find((x) => x.id === agentId)!;
-  const [lastAgentCall, setLastAgentCall] = useState<number | null>(null);
-  useEffect(() => {
-    if (section !== "mcp") return;
-    const check = () =>
-      invoke<McpLogEntry[]>("mcp_logs")
-        .then((l) => setLastAgentCall(l.length ? Math.max(...l.map((e) => e.at)) : null))
-        .catch(() => {});
-    void check();
-    const id = window.setInterval(check, 1500);
-    return () => window.clearInterval(id);
-  }, [section]);
   const [theme, setTheme] = useState(loadTheme);
   const [filter, setFilter] = useState("");
   const [trustSystemCerts, setTrustSystemCerts] = useState<boolean | null>(null);
@@ -1466,7 +1421,7 @@ function SettingsView({
   }
 
   async function copy(
-    kind: "setup" | "prompt" | "url" | "wsid",
+    kind: "setup" | "url" | "wsid",
     text: string,
   ) {
     await navigator.clipboard.writeText(text);
@@ -1713,31 +1668,13 @@ function SettingsView({
         {section === "mcp" && (
           <>
             <h2 className="settings-title">AI agents</h2>
-            <p className="pane-hint">
-              Paste this prompt into Claude Code, Codex, Grok Build or any coding agent. It
-              connects itself to Inpost.
-            </p>
-            <Button
-              className="agent-copy"
-              variant="primary"
-              disabled={!path}
-              onClick={() => path && void copy("prompt", setupPrompt(path))}
-            >
-              {copied === "prompt" ? <Check {...Ism} aria-hidden /> : <Copy {...Ism} aria-hidden />}
-              {copied === "prompt" ? "Copied, now paste it" : "Copy setup prompt"}
-            </Button>
-            <p className="agent-status" role="status">
-              <span className={`mcp-dot ${lastAgentCall ? "ok" : ""}`} aria-hidden />
-              {lastAgentCall
-                ? `Working. Last used by an agent at ${new Date(lastAgentCall).toLocaleTimeString()}`
-                : "No agent has used Inpost since it opened"}
-            </p>
+            <AgentConnect />
             <details className="agent-manual">
               <summary>Set it up yourself</summary>
               <Segmented
                 label="Your agent"
                 value={agentId}
-                options={AGENTS}
+                options={AGENTS.map((x) => ({ ...x, icon: <AgentIcon id={x.id} /> }))}
                 onChange={(id) => {
                   setAgentId(id);
                   setCopied(null);
@@ -1930,6 +1867,8 @@ function App() {
   }, []);
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [workspaceId, setWorkspaceId] = useState(loadWorkspaceId);
+  // No saved workspace means Inpost has never opened here before.
+  const [welcome, setWelcome] = useState(() => !loadWorkspaceId());
   const [collections, setCollections] = useState<Collection[]>([]);
   const [collectionId, setCollectionId] = useState(bootSession.collectionId);
   const [folders, setFolders] = useState<Folder[]>([]);
@@ -7171,6 +7110,8 @@ function App() {
           </Modal>
         );
       })()}
+
+      {welcome && <Welcome onClose={() => setWelcome(false)} />}
 
       {parentAuthEdit && (
         <Modal

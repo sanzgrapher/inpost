@@ -78,8 +78,8 @@ Not filed: Timeline / Debug tabs, OAuth 1 / JWT, roles and presence (after sync,
 ## Trace log (newest first)
 
 ### 2026-12-28 — Connect your agent page (`ui-revamp`)
-**User asked:** A clearer way to connect Claude Code, Grok Build, Codex and other agents; minimal, with details only for advanced users.
-**Did:** Settings → MCP is now **AI agents**: one button copies a prompt that has the agent follow `docs/agent-setup.md` (the pattern Cloudflare and Mintlify use), and a line shows when an agent last called. Commands per agent (`AGENTS` in `src/App.tsx`), address, log and guide sit in a closed "Set it up yourself". README updated.
+**User asked:** A clearer way to connect Claude Code, Grok Build, Codex and other agents; minimal, with details only for advanced users, and shown at first launch.
+**Did:** Settings → MCP is now **AI agents**: a one-line prompt with a copy button and agent logos (`src/AgentIcon.tsx`) has the agent follow `docs/agent-setup.md` (the pattern Cloudflare and Mintlify use), and a line shows when an agent last called. Commands per agent (`AGENTS` in `src/AgentConnect.tsx`), address, log and guide sit in a closed "Set it up yourself". `Welcome` shows the same prompt once, when no workspace was ever saved, with "Skip for now". README updated.
 **Checked:** `mcp add` run for Claude Code, Codex, Grok Build and OpenCode in throwaway homes, also with a space in the path. Gemini CLI follows its docs only (not installed here). The prompt has not been run by an agent end to end; its guide URL is live once this is on `main`.
 **Needs next:** Review and merge PR #26.
 

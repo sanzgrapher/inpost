@@ -163,7 +163,7 @@ export function Segmented<T extends string>({
 }: {
   label: string;
   value: T;
-  options: { id: T; label: string; disabled?: boolean; mark?: boolean }[];
+  options: { id: T; label: string; icon?: ReactNode; disabled?: boolean; mark?: boolean }[];
   onChange: (id: T) => void;
   disabled?: boolean;
 }) {
@@ -179,6 +179,7 @@ export function Segmented<T extends string>({
           disabled={disabled || o.disabled}
           onClick={() => onChange(o.id)}
         >
+          {o.icon}
           {o.label}
           {o.mark ? <span className="ui-dot" /> : null}
         </button>

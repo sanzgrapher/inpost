@@ -2547,15 +2547,57 @@ body.sash-dragging .sidebar {
   line-height: 20px;
 }
 
-.agent-copy {
+.agent-prompt {
+  display: flex;
+  align-items: center;
+  gap: 12px 16px;
   margin-top: 20px;
+  padding: 12px 12px 12px 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r);
+  background: var(--raised);
+}
+
+.agent-prompt > p {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.welcome-later {
+  margin-right: auto;
+  font-size: var(--fs-sm);
+}
+
+.agent-copy {
+  min-width: 92px;
+}
+
+.agent-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+
+.agent-list li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .agent-status {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 12px 0 0;
+  margin: 20px 0 0;
   color: var(--muted);
   font-size: var(--fs-sm);
 }

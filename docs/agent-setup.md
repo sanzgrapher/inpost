@@ -12,11 +12,11 @@ Run `node --version`. If it is missing, tell the user to install it from https:/
 
 ## 2. Find the script
 
-Use the server name and script path from the user's prompt. Without a prompt, the name is `inpost` and the script is:
+Use the server name and script path from the user's prompt. If the prompt does not give them, the name is `inpost` and the script is:
 
 | System | Path |
 |---|---|
-| Linux | `~/.local/share/com.inpost.desktop/mcp/stdio.mjs` |
+| Linux | `~/.local/share/com.inpost.desktop/mcp/stdio.mjs` (or under `$XDG_DATA_HOME` if it is set) |
 | macOS | `~/Library/Application Support/com.inpost.desktop/mcp/stdio.mjs` |
 | Windows | `%APPDATA%\com.inpost.desktop\mcp\stdio.mjs` |
 
