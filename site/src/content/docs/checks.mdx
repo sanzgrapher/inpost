@@ -1,0 +1,63 @@
+---
+title: Checks
+description: Write down what a good answer looks like, and let Inpost compare.
+group: Check and reuse
+order: 11
+---
+import Board from "../../components/Board.astro";
+import Cut from "../../components/Cut.astro";
+import Note from "../../components/Note.astro";
+import { to } from "../../site";
+import checks from "../../assets/app/doc-checks.webp";
+import results from "../../assets/app/doc-results.webp";
+
+A check is a rule about the response. Inpost tests every rule each time you send, so you don't have to read the whole answer again.
+
+<Board label="Rules on top, results below" tone="blue" fold={3} ratio="1.25">
+  <Cut src={checks} crop={[0, 0, 1008, 416]} x={6} y={7} w={84} alt="Checks: status 201, currency NPR, status open, paid true" />
+  <Cut src={results} x={12} y={61} w={82} alt="Three checks pass. The paid check fails: got false" />
+  <Note x={12} y={54}>Expected paid to be true. Got false.</Note>
+</Board>
+
+## Add a check
+
+1. Open the request's **Tests** tab.
+2. In **Check**, write what to look at.
+3. In **Expected**, write what it should be.
+4. Press **Send**, then open **Tests** beside the response.
+
+The tab shows how many passed, such as 3/4. A failed check also says what it found.
+
+## What you can look at
+
+| Check | Looks at |
+|---|---|
+| `status` | The status number |
+| `time` | How long it took, in milliseconds |
+| `body` | The whole answer as text |
+| `header Content-Type` | One header, by name |
+| `$.customer.id` | One value inside a JSON answer |
+
+A path starts with `$`, the whole answer, and goes in one name at a time. `$.items[0].sku` is the `sku` of the first item. `$.items[*].sku` is the `sku` of every item. For a name with unusual characters, write `$["order-id"]`.
+
+## What you can expect
+
+| Expected | Passes when the value |
+|---|---|
+| `201` or `= 201` | is exactly that |
+| `!= open` | is anything else |
+| `< 500`, `<= 500` | is smaller |
+| `> 0`, `>= 1` | is larger |
+| `contains cus_` | has that text in it |
+| `exists`, or empty | is there |
+| `missing` | is not there |
+
+For `status` you can also write `2xx`, which means any number from 200 to 299. Expected values can use <a href={to("docs/environments/")}>variables</a>, such as `{{orderId}}`.
+
+## Good first checks
+
+- `status` is `2xx`
+- `time` is `< 1000`
+- `$.id` `exists`
+
+If you need more than this, such as comparing two values, use a <a href={to("docs/scripts/")}>script</a>.

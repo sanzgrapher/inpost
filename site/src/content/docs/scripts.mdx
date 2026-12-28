@@ -1,0 +1,91 @@
+---
+title: Scripts
+description: A few lines of JavaScript, for what tables can't do.
+group: Check and reuse
+order: 13
+---
+import Board from "../../components/Board.astro";
+import Cut from "../../components/Cut.astro";
+import Note from "../../components/Note.astro";
+import { to } from "../../site";
+import tabs from "../../assets/app/doc-scriptseg.webp";
+import script from "../../assets/app/doc-script.webp";
+import console from "../../assets/app/doc-console.webp";
+
+Try <a href={to("docs/checks/")}>checks</a> and <a href={to("docs/run/")}>saved values</a> first. Use a script when you need to work something out, such as signing a request or comparing two values.
+
+## Two moments
+
+The **Scripts** tab has two parts:
+
+- **Before request** runs first and can change what is sent.
+- **After response** runs last and can read the answer.
+
+The full order is: before script, send, checks, saved values, after script.
+
+<Board label="A script that signs a request, and what it printed" tone="navy" fold={2} ratio="1.45">
+  <Cut src={tabs} x={7} y={8} w={42} alt="Before request is chosen, beside After response" />
+  <Cut src={script} crop={[24, 22, 870, 322]} x={7} y={25} w={86} alt="A script that signs the body and adds an X-Signature header" />
+  <Cut src={console} crop={[14, 148, 330, 66]} x={55} y={82} w={38} alt="signed 71dd5a35" />
+  <Note x={26} y={86}>In the Console</Note>
+</Board>
+
+Anything you print with `console.log` appears in the **Console** tab beside the response.
+
+## Before request
+
+Sign the body and add the result as a header:
+
+```js
+const key = inpost.environment.get("secret");
+const body = inpost.variables.replaceIn(inpost.request.body.raw);
+const sign = inpost.crypto.hmacSha256(key, body);
+
+inpost.request.headers.upsert("X-Signature", sign);
+```
+
+In this script the request still has names like `{{coupon}}` in it. `replaceIn` swaps them for their values.
+
+## After response
+
+Write a test that a check can't express:
+
+```js
+const order = inpost.response.json();
+
+inpost.test("total is more than zero", () => {
+  inpost.expect(order.total).to.be.above(0);
+});
+```
+
+Its result is listed in the response's **Tests** tab with your checks.
+
+## What you can use
+
+| Name | What it does |
+|---|---|
+| `environment`, `globals` | `get`, `set`, `unset`, `has`, `toObject`. Changes are saved. |
+| `variables` | The same, plus `replaceIn`. What you `set` lasts for this request only. |
+| `request` | `method`, `url`, `headers`, `body`. You can change them only in **Before request**. |
+| `request.headers` | `get`, `has`, `add`, `upsert`, `set`, `remove`, `all`, `toObject` |
+| `request.body` | `mode`, `raw`, `update` |
+| `response` | `code`, `status`, `responseTime`, `responseSize`, `headers`, `text()`, `json()`. Only in **After response**. |
+| `test` | `test(name, function)` adds a named test. The function can't be `async`. |
+| `expect` | `expect(value)` compares: `equal`, `eql`, `include`, `property`, `above`, `below`, `least`, `most`, `within`, `match`, `oneOf`, `lengthOf`, `keys`, `a`, `ok`, `true`, `false`, `null`, `exist`, `empty`, `not` and more |
+| `crypto` | `sha256(text, format)`, `hmacSha256(key, text, format)`. The format is `hex`, `base64` or `base64url`. |
+| `base64` | `encode`, `decode` |
+
+Put `inpost.` before each name. `pm.` works too, so many short Postman scripts run without changes, including `pm.response.to.have.status(201)`.
+
+## Limits
+
+- A script is stopped after 5 seconds, and can use up to 256 MB of memory.
+- The console keeps up to 500 lines.
+- Form bodies can't be replaced from a script. Put a variable in the form and `set` it instead.
+- These are not available: `sendRequest`, `require`, `CryptoJS`, timers, files and the network.
+
+Using something that isn't there gives an error that names it, such as "inpost.x isn't supported in Inpost scripts".
+
+## When a script fails
+
+An error in **Before request** stops the send, and you see "Not sent" with the reason. An error in **After response** shows as a failed test. Both give the line number.

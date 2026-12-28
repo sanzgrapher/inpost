@@ -1,0 +1,85 @@
+---
+title: Find your way around
+description: The lists, search, open tabs, unsaved changes and workspaces.
+group: Start
+order: 4
+---
+import Board from "../../components/Board.astro";
+import Cut from "../../components/Cut.astro";
+import Note from "../../components/Note.astro";
+import { to } from "../../site";
+import rail from "../../assets/app/doc-rail.webp";
+import sendsTo from "../../assets/app/doc-status-r.webp";
+import searchBox from "../../assets/app/doc-searchbox.webp";
+import search from "../../assets/app/doc-search.webp";
+import tabs2 from "../../assets/app/doc-tabrow.webp";
+import tabMenu from "../../assets/app/doc-tabmenu.webp";
+import workspaces from "../../assets/app/doc-wsmenu.webp";
+
+<Board label="The bar on the far left, and the line at the bottom" tone="green" fold={2} ratio="1.6">
+  <Cut src={rail} x={7} y={11} w={42} alt="Collections, Environments and History" />
+  <Cut src={sendsTo} crop={[4, 6, 524, 44]} x={31} y={81} w={62} alt="Sends to http://localhost:4599/customers" />
+  <Note x={54} y={12}>Choose what to list</Note>
+  <Note x={31} y={73}>Where Send will go</Note>
+</Board>
+
+| Where | What is there |
+|---|---|
+| Far left | **Collections**, **Environments** and **History**. Each one changes the list beside it. **Settings** is at the bottom. Point at the bar to see the names. |
+| Top | The workspace on the left, search in the middle, the active environment on the right. |
+| Middle | Your open tabs. Each request has what you send, and its response beside it or below. |
+| Bottom | The agent connection on the left. On the right, the final address the open request will go to. |
+
+Drag the line between two parts to make one wider.
+
+## The list of requests
+
+**Filter this list** narrows it by name as you type. The buttons above it refresh the list, or collapse and expand every folder. <a href={to("docs/collections/")}>Collections and folders</a> explains the rest.
+
+## Find a request
+
+Press <kbd>Ctrl</kbd> <kbd>K</kbd> and type part of a name, address, method or folder. Move with the arrow keys and open with <kbd>Enter</kbd>.
+
+<Board label="Searching for a request" tone="paper" fold={2} ratio="1.75">
+  <Cut src={searchBox} x={7} y={12} w={86} alt="Search box with the word refund" />
+  <Cut src={search} crop={[0, 0, 1200, 306]} x={7} y={30} w={86} alt="Results: the Refund order request and the Refunds folder" />
+  <Note x={7} y={78}>One word finds requests and folders</Note>
+</Board>
+
+Search looks in every collection of the current workspace. Add one of these to narrow it, and pick from the suggestions:
+
+| Type | To search only |
+|---|---|
+| `in:orders` | one collection |
+| `folder:refunds` | one folder |
+| `from:storefront` | another workspace |
+
+## Tabs and unsaved changes
+
+Each request you open gets a tab.
+
+<Board label="Open tabs, and the menu on a tab" tone="blue" fold={3} ratio="1.6">
+  <Cut src={tabs2} crop={[316, 0, 660, 70]} x={7} y={11} w={86} alt="Two tabs. Create order has a blue dot" />
+  <Cut src={tabMenu} x={50} y={35} w={41} alt="Close, Close others, Close to the right, Close saved, Close all, Reopen closed tab" />
+  <Note x={7} y={34}>Blue dot: not saved yet</Note>
+</Board>
+
+- **Save** with <kbd>Ctrl</kbd> <kbd>S</kbd>. **Send** saves too. To have it done for you, turn on **Auto save** in <a href={to("docs/settings/")}>Settings</a>.
+- **Close a tab with changes**, and Inpost asks: **Save**, **Don't save** or **Cancel**.
+- **Right-click a tab** to close several at once. **Close saved** leaves the ones with changes.
+- **Closed one by mistake?** Press <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>T</kbd>.
+- **Too many open?** Press <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>A</kbd> and type part of the name.
+
+Drag a tab to move it.
+
+## Workspaces
+
+A workspace keeps one client or project apart from the rest. It has its own collections, environments and history.
+
+<Board label="The workspace menu" tone="mark" fold={1} ratio="2">
+  <Cut src={workspaces} x={8} y={16} w={62} alt="Find a workspace, two workspaces, and New workspace" />
+</Board>
+
+Click the name at the top left to switch, or to make one with **New workspace**. The gear beside a name opens its settings, where you can rename it, copy its ID or delete it.
+
+> Deleting a workspace also deletes its collections, environments and history. You can't delete the last one.

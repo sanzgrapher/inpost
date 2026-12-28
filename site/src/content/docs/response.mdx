@@ -1,0 +1,54 @@
+---
+title: Read the response
+description: What each tab shows, how to find one value in a long answer, and where to put it.
+group: Check and reuse
+order: 10
+---
+import Board from "../../components/Board.astro";
+import Cut from "../../components/Cut.astro";
+import Note from "../../components/Note.astro";
+import { to } from "../../site";
+import responseTabs from "../../assets/app/doc-restabs.webp";
+import filter from "../../assets/app/doc-filter.webp";
+
+After you press **Send**, the response appears beside the request. The status, time and size are at the top.
+
+<Board label="The response tabs, and one value found with a path" tone="navy" fold={1} ratio="1.6">
+  <Cut src={responseTabs} x={6} y={12} w={88} alt="Body, Headers, Tests, Console, History and Examples, with 201 Created, 48 ms and 264 B" />
+  <Cut src={filter} crop={[0, 14, 930, 146]} x={6} y={54} w={88} alt="The path $.id gives ord_9f2c" />
+  <Note x={6} y={45}>A path finds one value</Note>
+</Board>
+
+| Tab | What it shows |
+|---|---|
+| **Body** | The answer itself. |
+| **Headers** | Extra facts the server sent, such as the type of the answer. |
+| **Tests** | Which <a href={to("docs/checks/")}>checks</a> passed. It appears when there are any. |
+| **Console** | What your <a href={to("docs/scripts/")}>scripts</a> printed. It appears when they printed something. |
+| **History** | <a href={to("docs/history/")}>Earlier answers</a> to this request. |
+| **Examples** | Answers you <a href={to("docs/history/#keep-an-example")}>saved by name</a>. |
+
+## See the body three ways
+
+- **JSON** adds line breaks and colours, and lets you fold long parts away.
+- **Raw** shows the text as the server sent it.
+- **Preview** shows web pages, SVG and images the way a browser would. It appears only for those. Scripts in a web page don't run.
+
+## Find one value
+
+Type a path in the box above a JSON body. Only what matches is shown.
+
+| Path | Shows |
+|---|---|
+| `$.id` | The value named `id` |
+| `$.customer.name` | A value inside another |
+| `$.items[0]` | The first item in a list |
+| `$.items[*].sku` | The `sku` of every item |
+
+Press <kbd>Esc</kbd> to see everything again. The same paths work in <a href={to("docs/checks/")}>checks</a> and <a href={to("docs/run/")}>Save values</a>.
+
+To search for a word instead, click in the body and press <kbd>Ctrl</kbd> <kbd>F</kbd>.
+
+## Move or hide it
+
+The response can sit to the right of the request or below it. Use the last button beside the status, or <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>→</kbd> and <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>↓</kbd>. Drag the line between them to change the size. <kbd>Ctrl</kbd> <kbd>J</kbd> hides it and brings it back.

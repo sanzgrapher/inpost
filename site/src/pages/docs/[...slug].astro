@@ -74,6 +74,8 @@ const parts = headings.filter((h) => h.depth === 2);
   .prose :global(ul), .prose :global(ol) { padding-left: 1.3em; }
   .prose :global(li + li) { margin-top: 8px; }
   .prose :global(:where(p, li, td, th, h2, h3) > code) { padding: 0.1em 0.34em; border-radius: 3px; background: var(--paper-2); overflow-wrap: anywhere; }
+  .prose :global(td > code) { overflow-wrap: normal; }
+  .prose :global(th), .prose :global(td:has(> kbd)) { white-space: nowrap; }
   .prose :global(pre) { padding: 16px 18px; border-radius: 6px; overflow-x: auto; font-size: 15px; line-height: 1.55; }
   .prose :global(table) { display: block; width: 100%; overflow-x: auto; border-collapse: collapse; font-size: 16px; }
   .prose :global(th), .prose :global(td) { padding: 11px 18px 11px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
@@ -84,6 +86,8 @@ const parts = headings.filter((h) => h.depth === 2);
   @media (max-width: 1180px) { .docs { grid-template-columns: 210px minmax(0, 1fr); } aside { display: none; } }
   @media (max-width: 800px) {
     .docs { display: block; padding-top: 14px; }
+    .prose :global(.board-wrap) { margin-inline: calc(var(--gut) * -1); }
+    .prose :global(.board) { border-radius: 0; }
     .side { position: static; max-height: none; margin-bottom: 30px; }
     summary { display: list-item; padding-block: 10px; font-weight: 600; cursor: pointer; }
     .side nav { padding: 12px 0 20px; border-bottom: 1px solid var(--line); }
@@ -93,4 +97,7 @@ const parts = headings.filter((h) => h.depth === 2);
 <script>
   // On a phone the page list starts closed, so the page itself comes first.
   if (matchMedia("(max-width: 800px)").matches) document.querySelector(".side")?.removeAttribute("open");
+  // The list can be taller than the window: bring the open page into view.
+  const side = document.querySelector<HTMLElement>(".side"), here = side?.querySelector<HTMLElement>("[aria-current]");
+  if (side && here) side.scrollTop = here.offsetTop - side.clientHeight / 2;
 </script>

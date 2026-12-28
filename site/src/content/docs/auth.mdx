@@ -1,0 +1,48 @@
+---
+title: Auth
+description: Prove who you are once, and let every request in a collection use it.
+group: Build requests
+order: 8
+---
+import Board from "../../components/Board.astro";
+import Cut from "../../components/Cut.astro";
+import Thread from "../../components/Thread.astro";
+import { to } from "../../site";
+import authModal from "../../assets/app/doc-authmodal.webp";
+import inherit from "../../assets/app/doc-inherit.webp";
+
+Most APIs want to know who is asking. Auth, short for authorization, is how a request carries that proof.
+
+## Set it once
+
+Put the sign-in on the collection. Its requests use it without any more work, because new requests are set to **Inherit from parent**.
+
+<Board label="Auth saved on the collection is used by its requests" tone="blue" fold={4} ratio="1.4">
+  <Cut src={authModal} x={6} y={8} w={68} alt="Authorization for Orders API: a bearer token, with a Save button" />
+  <Cut src={inherit} x={24} y={67} w={70} alt="A request set to Inherit from parent, using the bearer token from Orders API" />
+  <Thread from={[70, 57]} to={[62, 85]} />
+</Board>
+
+1. Press **…** beside the collection and choose **Authorization…** there.
+2. Pick a type and fill it in.
+3. Press **Save**.
+
+Open any request in the collection and look at its **Auth** tab. It says where its sign-in comes from.
+
+A folder can have its own, set the same way. A request uses the nearest folder above it that has one. If none does, it uses the collection's.
+
+## Pick a type
+
+| Type | What you fill in |
+|---|---|
+| **Inherit from parent** | Nothing. It uses the folder's or collection's. |
+| **No auth** | Nothing is sent. Good for a sign-in request. |
+| **Bearer token** | A **Token**, a long piece of text the API gives you. |
+| **Basic auth** | A **Username** and **Password**. |
+| **API key** | A **Key** and **Value**, sent as a **Header** or a **Query param**. |
+
+To treat one request differently, change the type in its own **Auth** tab.
+
+## Keep the token in an environment
+
+Type `{{token}}` as the token instead of the real text, and save the real one in an <a href={to("docs/environments/")}>environment</a>. When it changes, you change it in one place. You can also have a sign-in request <a href={to("docs/run/")}>save it for you</a>.

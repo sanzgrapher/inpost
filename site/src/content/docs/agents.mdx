@@ -1,16 +1,81 @@
 ---
 title: Connect your agent
-description: Paste one line into your coding agent, and know what it can reach.
+description: Paste one line into your coding agent, restart it, and ask it to look at Inpost.
 group: Work with an agent
-order: 10
+order: 15
 ---
+import Board from "../../components/Board.astro";
+import Cut from "../../components/Cut.astro";
+import Note from "../../components/Note.astro";
 import Copy from "../../components/Copy.astro";
-import { setupPrompt } from "../../site";
+import { to, setupPrompt } from "../../site";
+import prompt from "../../assets/app/doc-prompt.webp";
+import agentStatus from "../../assets/app/doc-status.webp";
+import conflict from "../../assets/app/doc-conflict.webp";
 
-Open Inpost, then give your agent this line. You need [Node.js](https://nodejs.org) installed.
+A coding agent talks to Inpost through MCP, a common way for agents to use other programs. The connection stays on your computer.
+
+> A connected agent can read, change, send and delete your requests and read every saved value, including tokens. What it reads usually also goes to the company that runs the agent. Use test keys. <a href={to("docs/agent-access/")}>See what it can reach</a>.
+
+## The quick way
+
+You need [Node.js](https://nodejs.org) installed. Open Inpost, then give your agent this line:
 
 <Copy text={setupPrompt} />
 
-## What an agent can reach
+It is also in Inpost, in **Settings → AI agents**.
 
-> A connected agent can read, change, send and delete everything in Inpost, including saved tokens. What it reads usually also goes to the company that runs the agent. Use test keys.
+<Board label="Copy the prompt, then watch the status" tone="navy" fold={1} ratio="2.1">
+  <Cut src={prompt} x={6} y={17} w={88} alt="The setup prompt with a Copy button" />
+  <Cut src={agentStatus} crop={[4, 0, 640, 74]} x={6} y={62} w={66} alt="Connected, with the time an agent last used it" />
+  <Note x={6} y={52}>After your agent's first call</Note>
+</Board>
+
+1. Let the agent follow the steps.
+2. Restart the agent. New connections load when it starts.
+3. Ask it: "List my Inpost workspaces".
+
+**Settings → AI agents** changes from "Waiting for an agent to connect" to "Connected".
+
+## Set it up yourself
+
+In **Settings → AI agents**, open **Set it up yourself** and pick your agent. Inpost shows the exact command with the right path filled in. Run it in a terminal.
+
+The commands look like this, where `<script>` is the full path of `mcp/stdio.mjs` in <a href={to("docs/install/#where-your-data-is-kept")}>your data folder</a>:
+
+| Agent | Command |
+|---|---|
+| Claude Code | `claude mcp add --scope user inpost -- node "<script>"` |
+| Codex | `codex mcp add inpost -- node "<script>"` |
+| Grok Build | `grok mcp add inpost -- node "<script>"` |
+| Gemini CLI | `gemini mcp add --scope user inpost node "<script>"` |
+| OpenCode | `opencode mcp add --global inpost -- node "<script>"` |
+
+For Cursor, add this to `.cursor/mcp.json` in your home folder. Most other agents take the same text in their own settings file.
+
+```json
+{
+  "mcpServers": {
+    "inpost": {
+      "command": "node",
+      "args": ["<script>"]
+    }
+  }
+}
+```
+
+Write the whole path. A short form such as `~` doesn't work here.
+
+## Keep Inpost open
+
+Your agent can reach Inpost only while it is running. To close the window without stopping it, turn on **Settings → General → Keep running when the window is closed**.
+
+## When you both edit
+
+If your agent changes a request you have open, the tab updates. If you had unsaved changes there, Inpost asks which version to keep.
+
+<Board label="Inpost asks which version to keep" tone="paper" fold={3} ratio="3">
+  <Cut src={conflict} x={5} y={30} w={90} alt="This request was changed outside Inpost while you had unsaved edits. Reload or Keep mine." />
+</Board>
+
+**Reload** takes the agent's version. **Keep mine** keeps yours, and saving it replaces the agent's.

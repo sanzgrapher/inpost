@@ -1,0 +1,48 @@
+---
+title: Your first request
+description: Send something, read the answer, and keep it.
+group: Start
+order: 3
+---
+import Board from "../../components/Board.astro";
+import Cut from "../../components/Cut.astro";
+import Note from "../../components/Note.astro";
+import Thread from "../../components/Thread.astro";
+import { to } from "../../site";
+import urlGet from "../../assets/app/doc-url-get.webp";
+import meta from "../../assets/app/doc-meta.webp";
+import response from "../../assets/app/doc-resp-get.webp";
+
+A new Inpost has a workspace named **Personal** with a request to try, named **Example GET**. It goes to httpbin.org, a public site that repeats back what you send it.
+
+If Inpost opens with a message about agents, choose **Skip for now**. You can <a href={to("docs/agents/")}>connect one later</a>.
+
+## Send it
+
+1. In the list on the left, open **Default**, then **Example GET**.
+2. Press **Send**, or <kbd>Ctrl</kbd> <kbd>Enter</kbd>. On a Mac you can use <kbd>Cmd</kbd>.
+
+<Board label="Press Send, then read the status and the body" tone="navy" fold={3} ratio="1.6">
+  <Cut src={urlGet} x={6} y={10} w={88} alt="GET, an address, and the Send button" />
+  <Cut src={meta} crop={[4, 8, 307, 64]} x={6} y={40} w={34} alt="200 OK, 31 milliseconds, 102 bytes" />
+  <Cut src={response} crop={[0, 156, 600, 512]} x={48} y={32} w={46} alt="The response body as JSON" />
+  <Thread from={[89, 19]} to={[84, 38]} />
+  <Note x={6} y={57}>Status, time and size</Note>
+</Board>
+
+## Read the answer
+
+- **Status** is a number that says how it went. Numbers starting with 2 mean it worked, 4 means something was wrong with the request, and 5 means the server failed.
+- **Body** is the answer itself. Many APIs answer in JSON, a text format of names and values.
+- **Headers** are extra facts about the answer, such as its type.
+
+The body can be shown as **JSON** or **Raw**. Web pages, SVG and images also have a **Preview**. <a href={to("docs/response/")}>Read the response</a> explains all of its tabs.
+
+## Write your own
+
+1. Press <kbd>Ctrl</kbd> <kbd>N</kbd>, or choose **+ New → HTTP request**.
+2. Type an address. The text `{{baseUrl}}` at the start stands for a <a href={to("docs/environments/")}>saved value</a>. Keep it, or replace it with a full address.
+3. Choose a method on the left of the address. **GET** asks for something. **POST** usually creates something.
+4. Press **Send**. This saves the request too.
+
+You can also paste a whole `curl` command into the address bar. Inpost fills in the request from it.

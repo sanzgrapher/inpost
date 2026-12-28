@@ -1,0 +1,49 @@
+---
+title: Notes in the Docs tab
+description: Write down what a request is for, right beside it.
+group: Build requests
+order: 7
+---
+import Board from "../../components/Board.astro";
+import Cut from "../../components/Cut.astro";
+import Note from "../../components/Note.astro";
+import { to } from "../../site";
+import editor from "../../assets/app/doc-mdeditor.webp";
+import docs from "../../assets/app/doc-docs.webp";
+
+Every request has a **Docs** tab for notes: what it does, what it needs, what to watch out for. Your agent can read and write them too.
+
+<Board label="Notes as you write them, and as they look" tone="mark" fold={3} ratio="1.5">
+  <Cut src={editor} crop={[2, 2, 964, 256]} x={6} y={10} w={84} alt="The editor with Write and Preview, and buttons for headings, bold and lists" />
+  <Cut src={docs} x={12} y={58} w={82} alt="The finished notes for Create order" />
+  <Note x={12} y={50}>How it reads when you are done</Note>
+</Board>
+
+## Write notes on a request
+
+1. Open the request and its **Docs** tab.
+2. Press **Edit** and write. **Preview** shows how it will look.
+3. Press **Done**, then save the request with <kbd>Ctrl</kbd> <kbd>S</kbd>.
+
+## Write notes on a collection
+
+Press **…** beside the collection and choose **Documentation**. When you finish, press **Save**.
+
+## Style the text
+
+Notes use Markdown, a way to style text with plain characters. The buttons above the editor type them for you.
+
+| Type | To get |
+|---|---|
+| `# Title` | A heading. Use `##` and `###` for smaller ones. |
+| `**id**` | Bold |
+| `*optional*` | Italic |
+| `- item` | A bullet list |
+| `1. item` | A numbered list |
+| `> note` | A quote |
+| A name between two backticks | Code |
+| `[guide](https://example.com)` | A link, which opens in your browser |
+
+<kbd>Ctrl</kbd> <kbd>B</kbd> makes text bold, <kbd>Ctrl</kbd> <kbd>I</kbd> italic, and <kbd>Ctrl</kbd> <kbd>K</kbd> adds a link while you are in the editor.
+
+Notes go along when you <a href={to("docs/import-export/")}>export a collection</a>.

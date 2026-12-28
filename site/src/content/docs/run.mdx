@@ -1,0 +1,60 @@
+---
+title: Save values and run a folder
+description: Pass an answer to the next request, then send a whole folder in order.
+group: Check and reuse
+order: 12
+---
+import Board from "../../components/Board.astro";
+import Cut from "../../components/Cut.astro";
+import Note from "../../components/Note.astro";
+import Thread from "../../components/Thread.astro";
+import { to } from "../../site";
+import save from "../../assets/app/doc-save.webp";
+import urlVar from "../../assets/app/doc-url-var.webp";
+import folder from "../../assets/app/doc-folder.webp";
+import run from "../../assets/app/doc-run.webp";
+
+**Save values** was called **Extract** in earlier versions.
+
+Often one request needs something from another: you create an order, then ask for that same order by its id. Inpost can carry the id across.
+
+## Save a value
+
+<Board label="An id from one answer is used in the next address" tone="green" fold={2} ratio="1.45">
+  <Cut src={save} x={6} y={8} w={84} alt="Save values: orderId is taken from $.id" />
+  <Cut src={urlVar} x={12} y={77} w={82} alt="The next request uses orderId in its address" />
+  <Thread from={[36, 38]} to={[68, 79]} />
+</Board>
+
+1. Open the first request's **Tests** tab and find **Save values**.
+2. In **Variable**, write a name, such as `orderId`.
+3. In **JSONPath**, write where the value is in the answer, such as `$.id`. Paths work as they do in <a href={to("docs/checks/#what-you-can-look-at")}>checks</a>.
+4. Use `{{orderId}}` in the next request.
+
+Each time you send the first request, the value is copied into the active environment. If the path isn't in the answer, nothing is saved and the old value stays.
+
+The same works for signing in: save `token` from the sign-in answer, and use `{{token}}` in the collection's <a href={to("docs/auth/")}>auth</a>.
+
+## Run a folder
+
+Beside a folder, choose **… → Run folder**. For everything in a collection, choose **… → Run collection**.
+
+<Board label="A folder runs from top to bottom" tone="navy" fold={4} ratio="1.5">
+  <Cut src={folder} crop={[8, 0, 474, 404]} x={6} y={8} w={50} alt="The Orders folder with five requests" />
+  <Cut src={run} x={34} y={80} w={60} alt="Run finished. 5 of 5 ok, saved orderId" />
+  <Note x={61} y={9}>Top to bottom</Note>
+</Board>
+
+Requests are sent one at a time, in the order you see them, including those in folders inside. Drag them to change the order. Each one is saved in <a href={to("docs/history/")}>History</a>.
+
+A run needs an active environment. If you see "no active environment", pick one at the top right.
+
+## When a run stops
+
+The run stops at the first request that fails, because the ones after it probably depend on it. A request fails when:
+
+- no response arrives,
+- one of its checks fails, or
+- a script has an error.
+
+> A 404 or 500 answer does not stop a run by itself. Add a check that `status` is `2xx` to requests that must succeed.

@@ -1,0 +1,72 @@
+---
+title: Environments and variables
+description: Name a value once, use it everywhere, and switch servers with one click.
+group: Build requests
+order: 9
+---
+import Board from "../../components/Board.astro";
+import Cut from "../../components/Cut.astro";
+import Note from "../../components/Note.astro";
+import Thread from "../../components/Thread.astro";
+import { to } from "../../site";
+import urlVar from "../../assets/app/doc-url-var.webp";
+import envTable from "../../assets/app/doc-envtable.webp";
+import envList from "../../assets/app/doc-envlist.webp";
+import urlMiss from "../../assets/app/doc-url-miss.webp";
+import varMiss from "../../assets/app/doc-varmiss.webp";
+import envSync from "../../assets/app/doc-envsync.webp";
+
+A **variable** is a name that stands for a value. Write `{{baseUrl}}` in a request, and Inpost puts the real address there when it sends.
+
+<Board label="A name in the address is replaced by its saved value" tone="green" fold={1} ratio="1.5">
+  <Cut src={urlVar} x={6} y={10} w={88} alt="An address made of baseUrl and orderId" />
+  <Cut src={envTable} crop={[0, 0, 976, 330]} x={6} y={40} w={88} alt="Saved values: baseUrl, token, orderId and secret" />
+  <Thread from={[36, 20]} to={[76, 53]} />
+</Board>
+
+An **environment** is a set of these values. Make one for each server you use, with the same names in each. The request stays the same, and the environment decides where it goes.
+
+## Add values
+
+1. Choose **Environments** on the far left.
+2. Pick an environment, or make one with **+ New → Environment**.
+3. Type names and values in the table, then press **Save**.
+
+Names can use letters, digits and underscores, and can't start with a digit.
+
+## Switch
+
+Pick the active environment at the top right, or press <kbd>Shift</kbd> <kbd>Tab</kbd> to go to the next one. The bottom of the window shows the final address your request will go to.
+
+<Board label="One environment is active, and Global is always on" tone="navy" fold={3} ratio="2">
+  <Cut src={envList} x={8} y={14} w={76} alt="Global, always on. Local, active. Staging." />
+  <Note x={8} y={79}>The green dot marks the active one</Note>
+</Board>
+
+**Global** is always on. Use it for values that are the same everywhere. If a name is in both, the active environment wins.
+
+## Where you can use them
+
+In the address, params, headers, body, form fields and auth, and in the expected values of <a href={to("docs/checks/")}>checks</a>.
+
+In a JSON body, put quotes around the name for text: `"coupon": "{{coupon}}"`. Leave them off for numbers and for `true` or `false`: `"quantity": {{count}}`.
+
+## When a name is red
+
+Red means the name has no value yet. Point at it and press **Set value**. This saves it to the active environment.
+
+<Board label="A name with no value, and the button that sets it" tone="mark" fold={2} ratio="1.75">
+  <Cut src={urlMiss} x={6} y={13} w={88} alt="An address where orderId is red" />
+  <Cut src={varMiss} x={34} y={44} w={60} alt="orderId, not defined, with a Set value button" />
+  <Thread from={[72, 24]} to={[58, 53]} />
+</Board>
+
+If you send anyway, the text `{{orderId}}` goes out as it is.
+
+## Copy values between environments
+
+<Board label="Choosing which values to copy" tone="blue" fold={4} ratio="1.45">
+  <Cut src={envSync} x={13} y={13} w={74} alt="Copy variables from Global to Local, with two selected" />
+</Board>
+
+Press **Copy from another** in an environment. Choose where the values come from, tick the ones you want, and copy. **Missing only** ticks only the names you don't have yet. Existing values you tick are replaced, and nothing is removed.

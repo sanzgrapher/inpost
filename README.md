@@ -24,7 +24,7 @@ Inpost is a fast desktop app for building, sending and testing HTTP requests. Yo
 
 - **Made for you and your agent.** An MCP server is built in, so Claude, Cursor, Codex and others can create, run and check requests. Every run lands in your History.
 - **Yours, on your machine.** Collections, environments and history live in a local database. There is no account to create and nothing to sync.
-- **Small and native.** Built with Rust and Tauri, not Electron: the Windows installer is about 5 MB and the macOS one about 8 MB.
+- **Small and native.** Built with Rust and Tauri, not Electron: the Windows installer is about 6 MB and the macOS one under 10 MB.
 - **Free and open source.** MIT licensed, with no paid tier.
 
 ## Features

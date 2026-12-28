@@ -1,0 +1,74 @@
+---
+title: Addresses, parameters, headers and body
+description: The parts of a request, and where each one goes.
+group: Build requests
+order: 6
+---
+import Board from "../../components/Board.astro";
+import Cut from "../../components/Cut.astro";
+import Note from "../../components/Note.astro";
+import Thread from "../../components/Thread.astro";
+import urlPost from "../../assets/app/doc-url-post.webp";
+import params from "../../assets/app/doc-params.webp";
+import autoHeaders from "../../assets/app/doc-autoheaders.webp";
+import body from "../../assets/app/doc-body.webp";
+import upload from "../../assets/app/doc-upload.webp";
+
+The tabs under the address hold the parts of a request. Most requests need only one or two of them.
+
+## Address and parameters
+
+**Params** shows the parts of the address that change, as a table. Edit either one and the other follows.
+
+<Board label="The address and the Params table show the same thing" tone="blue" fold={2} ratio="1.5">
+  <Cut src={urlPost} x={6} y={9} w={88} alt="POST to an address with :region and ?expand=items" />
+  <Cut src={params} x={14} y={36} w={80} alt="Params: expand is items. Path variables: region is np" />
+  <Thread from={[68, 17]} to={[62, 47.5]} />
+</Board>
+
+- **Params** are the pairs after the `?` in an address. Untick a row to keep it without sending it.
+- **Path variables** are pieces inside the address. Write `:region` or `{region}`, and a row for it appears here.
+- **Edit as text** turns the table into plain lines of `key:value`, which is quicker for pasting a long list.
+
+## Headers
+
+Headers are extra facts sent along with a request, such as who is asking. Add your own in the **Headers** tab. Names are suggested as you type.
+
+Inpost adds some headers for you. They are listed under **Sent automatically**, with the reason for each.
+
+<Board label="Headers that Inpost adds" tone="navy" fold={1} ratio="1.9">
+  <Cut src={autoHeaders} x={7} y={24} w={86} alt="Sent automatically: Authorization, Content-Type, Accept, User-Agent, Host and Content-Length" />
+  <Note x={7} y={12}>Added for you</Note>
+</Board>
+
+If you set a sign-in in the **Auth** tab, it replaces an `Authorization` header you typed yourself. For JSON and text bodies, your own `Content-Type` wins.
+
+## Body
+
+The body is the content you send, for example the order you want to create. Pick its type first.
+
+<Board label="A JSON body" tone="green" fold={3} ratio="1.6">
+  <Cut src={body} crop={[0, 0, 990, 454]} x={7} y={16} w={86} alt="Body types with JSON chosen, and an order written as JSON" />
+</Board>
+
+| Type | Use it for |
+|---|---|
+| **None** | Requests with nothing to send, such as most GETs. |
+| **JSON** | Most modern APIs. |
+| **Text** | Anything else you want to type as is. |
+| **Form URL-encoded** | What a simple web form sends. |
+| **Multipart form** | Forms that include files. |
+
+### Upload a file
+
+Choose **Multipart form**, press **Add part**, and set the part to **File**. Then press **Choose file…** and pick it. Inpost reads the file from your disk each time you send, so changes to it are picked up. If you move the file, choose it again.
+
+<Board label="A form with a file" tone="mark" fold={4} ratio="2.4">
+  <Cut src={upload} x={8} y={25} w={84} alt="Two parts: a text note and a file named receipt.pdf" />
+</Board>
+
+## Copy to and from curl
+
+`curl` is a command for sending requests from a terminal, and many API guides use it. Paste a `curl` command into the address bar to fill in the request. To go the other way, choose **… → Copy as cURL** beside a request.
+
+> The copied command has your real values in it, including tokens. Look at it before you share it.

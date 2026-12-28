@@ -1,0 +1,79 @@
+---
+title: When something goes wrong
+description: Messages you may see, what they mean, and what to try.
+group: Look things up
+order: 21
+---
+import Board from "../../components/Board.astro";
+import Cut from "../../components/Cut.astro";
+import { to } from "../../site";
+import error from "../../assets/app/doc-error.webp";
+
+## No response received
+
+Inpost tried to send the request, but no answer came back. The line below the title gives the reason.
+
+<Board label="A request with no answer" tone="navy" fold={2} ratio="2.6">
+  <Cut src={error} x={7} y={25} w={86} alt="No response received: connection refused" />
+</Board>
+
+| Message | What to try |
+|---|---|
+| connection refused | Nothing is listening at that address. Start your server, and check the port. |
+| The server's certificate isn't trusted on this computer | Install the certificate of the authority that signed it on this computer, then send again. |
+| …turn on Settings → General → Trust system certificates | Turn that option on, then send again. |
+
+Inpost waits 60 seconds for an answer before it gives up.
+
+The bottom of the window shows the address your request goes to. If it still has `{{` in it, <a href={to("docs/environments/#when-a-name-is-red")}>a value is missing</a>.
+
+## The request is not sent
+
+| Message | What to try |
+|---|---|
+| Not sent. Pre-request script: … | Fix the line it names in **Scripts → Before request**. |
+| Invalid header name | Remove spaces and unusual characters from the header's name. |
+| no file chosen | Press **Choose file…** for that part of the form. |
+| can't read path | The file was moved or renamed. Choose it again. |
+| WebSocket send isn't wired yet | WebSocket can't be sent in this version. Use an HTTP request. |
+
+## The answer is not what you expected
+
+- **401 or 403:** open the **Auth** tab. It says which sign-in is used and where it comes from. Then check the active environment at the top right.
+- **404:** compare the address at the bottom of the window with the one in your API's guide.
+- **The wrong server answered:** another environment is active. <kbd>Shift</kbd> <kbd>Tab</kbd> changes it, even while you type.
+
+## A check fails
+
+| Message | What it means |
+|---|---|
+| got … | The value was there, but different. This is what it was. |
+| not in the response | The path leads nowhere. Compare it with the body. |
+| response body is not JSON | Paths need a JSON answer. Use `body` with `contains` instead. |
+| unknown check | Use `status`, `time`, `body`, `header` with a name, or a path that starts with `$`. |
+
+## The agent can't reach Inpost
+
+| Message | What to try |
+|---|---|
+| Inpost is not running. Open it, then retry. | Open Inpost. |
+| Desktop app is not running | Open Inpost once, then ask the agent again. |
+| no active environment | Pick an environment at the top right, then run again. |
+
+If the agent doesn't know about Inpost at all, restart it. If that doesn't help, repeat <a href={to("docs/agents/#set-it-up-yourself")}>the setup</a> and check that `node --version` works in a terminal.
+
+## Import fails
+
+| Message | What it means |
+|---|---|
+| Use a .json, .yaml, or .yml OpenAPI file. | The file has another ending. |
+| File is larger than 100 MB. | Split it, or remove what you don't need. |
+| OpenAPI document has no paths | The file doesn't describe any requests. |
+
+## The tray icon is missing on Linux
+
+If you see "Could not add a tray icon: libayatana-appindicator is not installed", install that package from your system's software. Then turn **Keep running when the window is closed** on again.
+
+## Still stuck
+
+[Open an issue](https://github.com/sanzgrapher/inpost/issues) with your system, your Inpost version from **Settings → General**, and the exact message. Remove tokens before you paste anything.

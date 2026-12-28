@@ -1,0 +1,16 @@
+---
+/** A line that joins two pieces on a <Board>. `from` and `to` are [x, y] in percent of the board. */
+interface Props { from: [number, number]; to: [number, number] }
+const { from: [x1, y1], to: [x2, y2] } = Astro.props;
+const d = (y2 - y1) * 0.6;
+---
+<svg class="thread" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+  <path d={`M${x1} ${y1}C${x1} ${y1 + d} ${x2} ${y2 - d} ${x2} ${y2}`} />
+  <path class="end" d={`M${x1} ${y1}h0M${x2} ${y2}h0`} />
+</svg>
+<style>
+  .thread { position: absolute; inset: 0; width: 100%; height: 100%; }
+  path { fill: none; stroke: var(--mark); stroke-width: 0.5cqw; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+  .end { stroke-width: 1.8cqw; }
+  :global(.board.mark) path { stroke: var(--ink); }
+</style>

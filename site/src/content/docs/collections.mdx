@@ -1,0 +1,55 @@
+---
+title: Collections and folders
+description: Keep requests in order, and add, move, copy or delete them.
+group: Build requests
+order: 5
+---
+import Board from "../../components/Board.astro";
+import Cut from "../../components/Cut.astro";
+import Note from "../../components/Note.astro";
+import { to } from "../../site";
+import tree from "../../assets/app/doc-tree.webp";
+import addMenu from "../../assets/app/doc-addmenu.webp";
+import folderMenu from "../../assets/app/doc-foldermenu.webp";
+
+A **collection** holds the requests for one API. Inside it, **folders** group requests that belong together. A folder can hold other folders.
+
+## Add things
+
+<Board label="The plus button adds, the dots button opens actions" tone="green" fold={4} ratio="4 / 3">
+  <Cut src={tree} x={5} y={11} w={46} alt="The Orders API collection with its folders and requests" />
+  <Cut src={addMenu} x={58} y={11} w={37} alt="Menu: HTTP request, WebSocket, Folder" />
+  <Cut src={folderMenu} x={58} y={53} w={37} alt="Menu: Run folder, Authorization, Rename, Delete" />
+  <Note x={58} y={5}>+ adds inside it</Note>
+  <Note x={58} y={47}>… changes or runs it</Note>
+</Board>
+
+- Choose **+ New → Collection** to start a collection.
+- Point at a collection or folder and press **+** to add a request or folder inside it.
+- Press **…** beside anything in the list to rename it, delete it and more.
+
+WebSocket is in the menu, but it can't be sent yet. Use **HTTP request**.
+
+## Move and copy
+
+Drag a request or folder to change its place. Drop it on a folder to put it inside. Hold <kbd>Shift</kbd> while you drop to put it before the folder instead.
+
+To copy a request, choose **… → Duplicate**.
+
+## Delete
+
+| What you delete | What happens |
+|---|---|
+| A request | It is deleted, with its saved examples. |
+| A folder | What was inside moves up one level. |
+| A collection | Every folder and request in it is deleted too. This can't be undone. |
+
+## More you can do from the menu
+
+| On | The … menu also has |
+|---|---|
+| A collection | **Run collection**, **Authorization…**, **Documentation**, **Export as OpenAPI 3.0** |
+| A folder | **Run folder**, **Authorization…** |
+| A request | **Duplicate**, **Copy as cURL** |
+
+These are explained in <a href={to("docs/run/")}>running a folder</a>, <a href={to("docs/auth/")}>auth</a>, <a href={to("docs/notes/")}>notes</a> and <a href={to("docs/import-export/")}>import and export</a>.

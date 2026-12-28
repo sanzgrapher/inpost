@@ -1,0 +1,68 @@
+---
+title: History and examples
+description: Look back at what you sent, and keep the answers worth keeping.
+group: Check and reuse
+order: 14
+---
+import Board from "../../components/Board.astro";
+import Cut from "../../components/Cut.astro";
+import Note from "../../components/Note.astro";
+import Thread from "../../components/Thread.astro";
+import hist from "../../assets/app/doc-hist.webp";
+import past from "../../assets/app/doc-reshist.webp";
+import actions from "../../assets/app/doc-actions.webp";
+import saveExample from "../../assets/app/doc-saveex.webp";
+
+Every send is recorded, whether you or your agent sent it.
+
+<Board label="History for the workspace, and for one request" tone="blue" fold={4} ratio="1.25">
+  <Cut src={hist} x={6} y={6} w={46} alt="Sends from today and yesterday, with their status" />
+  <Cut src={past} crop={[0, 0, 1024, 240]} x={6} y={68} w={88} alt="Past responses for this request" />
+  <Note x={56} y={7}>Everything you sent</Note>
+  <Note x={56} y={62}>One request's past answers</Note>
+</Board>
+
+## Look back
+
+- **History** on the far left lists the newest 100 sends in the workspace.
+- The **History** tab beside a response lists the newest 50 for that request.
+
+## Open an old run
+
+Click a line in the History list. It opens in its own tab with the address, headers, body and auth that were sent, and the response that came back. You can read it but not change it.
+
+- **Open request** goes to the request as it is now, so you can send it again.
+- **Copy ID** copies the run's ID. Give it to your agent, and it can read that exact run.
+
+In a request's own **History** tab, click a line to show that answer in place. The button beside it opens the full run.
+
+## What is kept
+
+Each run keeps the request that was sent, the status, time, size, headers and body, or the error if there was no answer.
+
+Very long bodies are cut after 256 KB and marked `[truncated]`.
+
+> History keeps the headers that were sent, including tokens. Clear it before you share your screen or your data file.
+
+## Delete history
+
+- For the whole workspace, press **Clear** in the History list.
+- For one request, press **Delete all** in its **History** tab.
+
+Saved examples stay.
+
+## Keep an example
+
+An example is an answer you save by name. It shows what a good or bad response looks like, even when the server is off.
+
+<Board label="Saving a response as an example" tone="mark" fold={1} ratio="1.6">
+  <Cut src={actions} crop={[14, 16, 474, 60]} x={7} y={12} w={62} alt="201 Created, with the bookmark button" />
+  <Cut src={saveExample} crop={[0, 6, 840, 338]} x={26} y={43} w={68} alt="Save as example, with the name 201 Created" />
+  <Thread from={[56.5, 23]} to={[50, 60]} />
+</Board>
+
+1. Send the request.
+2. Press the bookmark button beside the status.
+3. Give it a name and press **Save**.
+
+Find it in the **Examples** tab. Click it to show it, or use the buttons beside it to open it in full or delete it. Clearing history doesn't touch examples. Deleting the request deletes them.

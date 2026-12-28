@@ -1,0 +1,68 @@
+---
+title: Keyboard shortcuts
+description: On a Mac you can use Cmd wherever it says Ctrl.
+group: Look things up
+order: 19
+---
+import Board from "../../components/Board.astro";
+import Cut from "../../components/Cut.astro";
+import { to } from "../../site";
+import keySend from "../../assets/app/doc-key-send.webp";
+import keySearch from "../../assets/app/doc-key-search.webp";
+import keyUrl from "../../assets/app/doc-key-url.webp";
+
+<Board label="Three shortcuts to learn first" tone="navy" fold={3} ratio="1.9">
+  <Cut src={keySend} crop={[0, 6, 992, 88]} x={6} y={15} w={74} alt="Send request: Ctrl Enter" />
+  <Cut src={keySearch} crop={[0, 6, 992, 88]} x={13} y={40} w={74} alt="Search: Ctrl K" />
+  <Cut src={keyUrl} crop={[0, 6, 992, 88]} x={20} y={65} w={74} alt="Focus URL: Ctrl L" />
+</Board>
+
+They are also listed in **Settings → Keyboard**.
+
+## Requests
+
+| Keys | What it does |
+|---|---|
+| <kbd>Ctrl</kbd> <kbd>Enter</kbd> | Send |
+| <kbd>Ctrl</kbd> <kbd>S</kbd> | Save |
+| <kbd>Ctrl</kbd> <kbd>N</kbd> | New request |
+| <kbd>Ctrl</kbd> <kbd>L</kbd> | Go to the address |
+| <kbd>Shift</kbd> <kbd>Tab</kbd> | Next environment, even while you type in a field |
+
+## Find
+
+| Keys | What it does |
+|---|---|
+| <kbd>Ctrl</kbd> <kbd>K</kbd> | Search requests |
+| <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>A</kbd> | Search open tabs |
+| <kbd>Ctrl</kbd> <kbd>F</kbd> | Find inside a code editor |
+
+## Notes
+
+These work while you write in a <a href={to("docs/notes/")}>Docs tab</a>.
+
+| Keys | What it does |
+|---|---|
+| <kbd>Ctrl</kbd> <kbd>B</kbd> | Bold |
+| <kbd>Ctrl</kbd> <kbd>I</kbd> | Italic |
+| <kbd>Ctrl</kbd> <kbd>K</kbd> | Add a link |
+
+## Response
+
+| Keys | What it does |
+|---|---|
+| <kbd>Ctrl</kbd> <kbd>J</kbd> | Show or hide the response |
+| <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>↓</kbd> | Put it below the request |
+| <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>→</kbd> | Put it to the right |
+
+## Tabs
+
+| Keys | What it does |
+|---|---|
+| <kbd>Ctrl</kbd> <kbd>Tab</kbd> | Next tab |
+| <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>Tab</kbd> | Previous tab |
+| <kbd>Ctrl</kbd> <kbd>W</kbd> | Close the tab |
+| <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>W</kbd> | Close all tabs |
+| <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>T</kbd> | Reopen the last closed tab |
+
+<kbd>Ctrl</kbd> <kbd>PageDown</kbd> and <kbd>Ctrl</kbd> <kbd>PageUp</kbd> also move between tabs.

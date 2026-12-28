@@ -1,0 +1,53 @@
+---
+title: Import and export
+description: Bring in an API description, or hand yours to someone else.
+group: Look things up
+order: 18
+---
+import Board from "../../components/Board.astro";
+import Cut from "../../components/Cut.astro";
+import { to } from "../../site";
+import imported from "../../assets/app/doc-import.webp";
+import exported from "../../assets/app/doc-export.webp";
+
+OpenAPI is a common file format for describing an API. Many servers and frameworks can produce one.
+
+## Import OpenAPI
+
+<Board label="Drop an OpenAPI file, or paste it" tone="green" fold={1} ratio="1.55">
+  <Cut src={imported} x={9} y={14} w={82} alt="Import OpenAPI: drop a file, or choose Paste" />
+</Board>
+
+1. Press **Import** above the list of requests.
+2. Drop a file, or choose **Paste** and paste its text.
+3. Press **Import**.
+
+It takes OpenAPI 3.x as JSON or YAML, up to 100 MB. You get a new collection:
+
+| In the file | In Inpost |
+|---|---|
+| Title and description | The collection's name and documentation |
+| First tag of each operation | A folder |
+| Summary | The request's name |
+| Header parameters | Headers |
+| Body example, or its schema | The body |
+
+Two things are left for you to add: <a href={to("docs/auth/")}>auth</a> and query parameters.
+
+Check `baseUrl` too. The server address in the file is saved to the active environment only if there is no `baseUrl` there yet. A new workspace already has one.
+
+## Export OpenAPI
+
+Beside a collection, choose **… → Export as OpenAPI 3.0**. The file goes to your Downloads folder.
+
+<Board label="The message after an export" tone="mark" fold={4} ratio="2.7">
+  <Cut src={exported} x={9} y={25} w={82} alt="Collection exported, with a Show in folder button" />
+</Board>
+
+Auth, checks, saved values, scripts and environments are not in the file.
+
+> Headers and bodies are written as you typed them. If you typed a real key there, it will be in the file. Use a <a href={to("docs/environments/")}>variable</a> instead.
+
+## curl
+
+Paste a `curl` command into the address bar to fill in a request. Choose **… → Copy as cURL** beside a request to copy one out. The copy has real values in it, including tokens.

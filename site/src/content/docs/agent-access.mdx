@@ -1,0 +1,57 @@
+---
+title: What agents can do and reach
+description: A plain list of what a connected agent is able to do, and how to stay safe.
+group: Work with an agent
+order: 16
+---
+import Board from "../../components/Board.astro";
+import Cut from "../../components/Cut.astro";
+import Note from "../../components/Note.astro";
+import { to } from "../../site";
+import log from "../../assets/app/doc-log.webp";
+
+> **A connected agent has full access today.** It can read every value you have saved in Inpost, including tokens and passwords, in every workspace. Values are not hidden from it. What it reads usually also goes to the company that runs the agent.
+
+A setting to limit this is planned. You can follow it in [issue 28](https://github.com/sanzgrapher/inpost/issues/28).
+
+## What it can do
+
+| Area | An agent can |
+|---|---|
+| Workspaces | List and create them |
+| Collections | List and create them, write their documentation |
+| Folders | List, create, rename, reorder and delete them |
+| Requests | Read, create, change and delete them, and set the auth of a folder or collection |
+| Environments | Read, create, change and delete them, and switch the active one |
+| Sending | Send one request, a folder or a collection |
+| History | Read past sends and their answers |
+| Examples | Save, list and delete them |
+| Import and export | Read in an OpenAPI file, write one out |
+
+It can send to any address, as you can. A request it writes can also upload any file that your user account can read.
+
+## What it can't do
+
+There is no command for an agent to delete a workspace or a collection, clear your history, or change Inpost's settings.
+
+## Stay safe
+
+- Save test keys in Inpost, not the ones for your live system.
+- Keep a <a href={to("docs/install/#back-up")}>backup</a>. Deleting has no undo.
+- Set your agent to ask before it uses a tool, if it has that option.
+- Quit Inpost when you don't want an agent to reach it.
+
+## See what it did
+
+Click **MCP on port …** at the bottom of the window to see each call as it happens.
+
+<Board label="The list of calls an agent made" tone="green" fold={3} ratio="1.9">
+  <Cut src={log} x={8} y={16} w={84} alt="MCP bridge log with four calls, all answered 200" />
+  <Note x={8} y={77}>Newest call at the top</Note>
+</Board>
+
+Requests it sends are in <a href={to("docs/history/")}>History</a> too, beside yours.
+
+## Who can connect
+
+Inpost listens only on your own computer, not on the network. Each time it starts, it makes a new secret key that a caller must have. The key is saved in your data folder, so other programs you run under the same user account could read it.

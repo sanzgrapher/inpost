@@ -1,0 +1,46 @@
+---
+title: Settings
+description: What each option in Settings changes, and how it is set at first.
+group: Look things up
+order: 20
+---
+import Board from "../../components/Board.astro";
+import Cut from "../../components/Cut.astro";
+import { to } from "../../site";
+import theme from "../../assets/app/doc-set-theme.webp";
+import pane from "../../assets/app/doc-set-pane.webp";
+import keep from "../../assets/app/doc-set-keep.webp";
+
+Open **Settings** at the bottom of the far left bar. These are in **General**. To find an option, type in **Find a setting**.
+
+<Board label="Three of the options in General" tone="green" fold={4} ratio="1.7">
+  <Cut src={theme} crop={[0, 6, 992, 122]} x={6} y={13} w={78} alt="Theme: System, Light or Dark" />
+  <Cut src={pane} crop={[0, 6, 992, 122]} x={11} y={39} w={78} alt="Response pane: Right or Bottom" />
+  <Cut src={keep} crop={[0, 6, 992, 158]} x={16} y={65} w={78} alt="Keep running when the window is closed" />
+</Board>
+
+| Option | What it does | At first |
+|---|---|---|
+| **Theme** | **System** follows your computer. **Light** and **Dark** stay as they are. | System |
+| **Response pane** | Puts the answer to the **Right** of the request or at the **Bottom**. | Right |
+| **Auto save** | Saves the open request after you stop typing. | Off |
+| **Auto save delay** | How long to wait first, from 250 to 60000 milliseconds. | 1000 |
+| **Trust system certificates** | Also accepts HTTPS certificates that you or your company installed on this computer. | On |
+| **Keep running when the window is closed** | Closing hides the window, and agents can still connect. | Off |
+| **Developer mode** | Turns on the inspector, for people working on Inpost itself. | Off |
+
+## Keep Inpost in the tray
+
+The tray is the row of small icons near the clock. With **Keep running when the window is closed** on, closing the window leaves Inpost there. Click its icon to choose **Open Inpost** or **Quit Inpost**.
+
+This is useful with an agent, because an agent can reach Inpost only while it runs.
+
+## Updates
+
+Inpost looks for a new version when it starts and shows a message if there is one. Closing the message hides it until the next version. **Check for updates** looks again. <a href={to("docs/install/#update")}>How to update</a>.
+
+## The other sections
+
+- **AI agents** <a href={to("docs/agents/")}>connects your agent</a> and shows when one last used Inpost.
+- **Keyboard** lists the <a href={to("docs/shortcuts/")}>shortcuts</a>.
+- The workspace section renames, switches or deletes a workspace, and has its ID to copy. The last workspace can't be deleted.

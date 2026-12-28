@@ -1,0 +1,45 @@
+---
+title: Good things to ask for
+description: Requests to your agent that work well, ready to change and paste.
+group: Work with an agent
+order: 17
+---
+import Board from "../../components/Board.astro";
+import Cut from "../../components/Cut.astro";
+import empty from "../../assets/app/doc-empty.webp";
+
+Ask from the project whose API you are working on. The agent can then read the code and write requests that match it.
+
+## Start from your code
+
+When nothing is open, Inpost offers a prompt that asks your agent to add your project's requests. Press **Copy** and paste it into the agent.
+
+<Board label="Inpost offers a prompt when no request is open" tone="blue" fold={2} ratio="1.8">
+  <Cut src={empty} x={7} y={16} w={86} alt="Let your agent add the requests, with a prompt to copy" />
+</Board>
+
+## Add requests
+
+- "Add the orders endpoints from this project to a new Inpost collection. Use `{{baseUrl}}` in the addresses."
+- "I changed the refund endpoint. Update its request in Inpost to match."
+- "Write short docs for each request in the Orders API collection."
+
+## Test them
+
+- "Add checks to every request in the Orders folder: the status, and the fields the code always returns."
+- "Make Create order save its id, and use it in the requests after it. Then run the folder and tell me what failed."
+- "Send Create order with a missing customer, a negative quantity and an unknown currency. Save each answer as an example."
+
+## Find a problem
+
+- "Look at the last failed send of Get order in Inpost history. Find the cause in this code."
+- "Send List customers to Local and to Staging, and tell me what is different."
+
+## Get better results
+
+- Name the collection, folder or request you mean.
+- Say which environment to use.
+- Ask it to use variables for addresses and tokens, so real values don't end up inside requests.
+- Say when it must not send something, such as a request that charges a card.
+
+After a change, open the request and look. It is the same one your agent edited.

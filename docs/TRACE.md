@@ -77,11 +77,18 @@ Not filed: Timeline / Debug tabs, OAuth 1 / JWT, roles and presence (after sync,
 
 ## Trace log (newest first)
 
+### 2026-12-28 — Full docs
+**User asked:** Docs that explain everything Inpost does and how it works; then check them, fix what is wrong and publish.
+**Did:** 21 pages in five groups: Start, Build requests, Check and reuse, Work with an agent, Look things up. `Thread` draws the line between two cut-outs. Corrected demo data in the home page pictures (check names, script console) and the installer sizes in the README.
+**Checked:** links and anchors; every page at phone and desktop width in Chrome; Next through all pages; labels, limits, shortcuts and script functions against the source. Not checked: Safari, Firefox.
+**Found in the app, not fixed or filed:** unticking a variable in an environment does nothing (`varsToJson` ignores it); "Show descriptions" text is not saved; "Export as OpenAPI 3.0" writes 3.2.0 when folders are nested; the variable popover says "Globals" for the environment named "Global".
+**Needs next:** Fix or file those. README images still show the old look.
+
 ### 2026-12-28 — Website (`site/`)
 **User asked:** An animated, professional Astro website on GitHub Pages using real screenshots and parts of the app, with no generic AI look; then docs with abstract pictures made from screenshots.
 **Did:** `site/` (Astro, no UI framework, hand-written motion that respects reduced motion) at https://sanzgrapher.github.io/inpost/. `.github/workflows/site.yml` publishes it on a push to `main` that touches the site or the version. Pictures are real 0.1.6 screens with demo data; `Board`, `Cut` and `Note` compose cut-outs on folded paper. Docs are `site/src/content/docs/*.mdx`. Version, logos and the setup prompt: version and logos are read from the app; `setupPrompt` in `site/src/site.ts` is a copy, keep it in step with `src/AgentConnect.tsx`.
 **Checked:** every section and interaction in Chrome at phone, tablet and desktop width, and with reduced motion. Not checked: Safari, Firefox.
-**Needs next:** Docs pages. README images still show the old look.
+**Needs next:** Docs pages (done, see above).
 
 ### 2026-12-28 — Release v0.1.6
 **User asked:** File agent access limits and hidden secrets as an issue for later; release what is on `main`.

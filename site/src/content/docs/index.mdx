@@ -1,24 +1,87 @@
 ---
 title: What Inpost is
-description: A desktop app for sending HTTP requests and checking the answers. You and your AI agent use the same copy of it.
+description: A free desktop app for sending requests to an API and checking the answers. You and your AI coding agent work in the same copy of it.
 group: Start
 order: 1
 ---
 import Board from "../../components/Board.astro";
 import Cut from "../../components/Cut.astro";
 import Note from "../../components/Note.astro";
-import app from "../../assets/app/story-4.webp";
+import { to } from "../../site";
+import tree from "../../assets/app/doc-tree.webp";
+import meta from "../../assets/app/doc-meta.webp";
+import response from "../../assets/app/doc-resp-get.webp";
+import urlGet from "../../assets/app/doc-url-get.webp";
 
-<Board label="Where things are in the Inpost window" tone="blue" fold={1}>
-  <Cut src={app} crop={[90, 100, 520, 760]} x={6} y={12} w={27} alt="The list of collections, folders and requests" />
-  <Cut src={app} crop={[620, 232, 1780, 104]} x={37} y={12} w={58} alt="The address bar with the Send button" />
-  <Cut src={app} crop={[622, 344, 892, 700]} x={37} y={25} w={28} alt="What you send" />
-  <Cut src={app} crop={[1522, 344, 878, 689]} x={67} y={25} w={28} alt="What comes back" />
-  <Note x={6} y={89} n={1}>Your requests</Note>
-  <Note x={37} y={76} n={2}>What you send</Note>
-  <Note x={67} y={76} n={3}>What comes back</Note>
+An API is how one program asks another for something. Your shop's website asks its server for a list of orders, and the server answers. Each of those questions is a **request**, and each answer is a **response**.
+
+Inpost lets you write a request by hand, send it, and read what comes back. You can keep it, check it, and use its answer in the next one.
+
+<Board label="The three parts of the Inpost window" tone="blue" fold={1} ratio="4 / 3">
+  <Cut src={tree} x={5} y={11} w={36} alt="A collection named Orders API with folders and requests inside" />
+  <Cut src={meta} crop={[4, 8, 307, 64]} x={48} y={11} w={34} alt="200 OK, 31 milliseconds, 102 bytes" />
+  <Cut src={response} crop={[0, 156, 600, 512]} x={48} y={24} w={45} alt="A response with two customers, as JSON" />
+  <Cut src={urlGet} x={5} y={83} w={90} alt="The address bar: GET, the address, and the Send button" />
+  <Note x={5} y={2.5} n={1}>Your requests</Note>
+  <Note x={48} y={2.5} n={3}>What came back</Note>
+  <Note x={5} y={74.5} n={2}>What you send</Note>
 </Board>
 
-1. **Your requests** are kept in collections and folders.
-2. **What you send** is the address, headers and body of one request.
-3. **What comes back** is shown beside it, with the status, time and size.
+1. **Your requests** sit in the list on the left, in collections and folders.
+2. **What you send** is the open request: its address, headers, body and sign-in.
+3. **What came back** shows the status, the time it took, the size and the answer itself.
+
+## What is in these docs
+
+**Start**
+
+- <a href={to("docs/install/")}>Install</a>: files, the first warning, updates, your data and backups
+- <a href={to("docs/first-request/")}>Your first request</a>: send one and read the answer
+- <a href={to("docs/window/")}>Find your way around</a>: search, tabs, unsaved changes, workspaces
+
+**Build requests**
+
+- <a href={to("docs/collections/")}>Collections and folders</a>: add, move, copy, delete
+- <a href={to("docs/requests/")}>Addresses, parameters, headers and body</a>: the parts of a request, file uploads, curl
+- <a href={to("docs/notes/")}>Notes in the Docs tab</a>: write about a request in Markdown
+- <a href={to("docs/auth/")}>Auth</a>: tokens, passwords, API keys
+- <a href={to("docs/environments/")}>Environments and variables</a>: values you reuse, switching servers, copying between them
+
+**Check and reuse**
+
+- <a href={to("docs/response/")}>Read the response</a>: JSON, Raw, Preview, finding one value
+- <a href={to("docs/checks/")}>Checks</a>: test every answer
+- <a href={to("docs/run/")}>Save values and run a folder</a>: use one answer in the next request (formerly Extract), run many in order
+- <a href={to("docs/scripts/")}>Scripts</a>: JavaScript before and after a request
+- <a href={to("docs/history/")}>History and examples</a>: past runs, and answers you keep
+
+**Work with an agent**
+
+- <a href={to("docs/agents/")}>Connect your agent</a>: setup for each agent
+- <a href={to("docs/agent-access/")}>What agents can do and reach</a>: its tools, and staying safe
+- <a href={to("docs/agent-ideas/")}>Good things to ask for</a>: prompts to start from
+
+**Look things up**
+
+- <a href={to("docs/import-export/")}>Import and export</a>: OpenAPI and curl
+- <a href={to("docs/shortcuts/")}>Keyboard shortcuts</a>: every key
+- <a href={to("docs/settings/")}>Settings</a>: themes, auto save, the tray
+- <a href={to("docs/troubleshooting/")}>When something goes wrong</a>: messages and fixes
+
+## Words you will meet
+
+| Word | What it means here |
+|---|---|
+| Workspace | One separate area of work, with its own collections, environments and history. |
+| Collection | A group of requests, usually one per API. It can hold folders. |
+| Environment | A named set of values, such as the address and token for your test server. |
+| Check | A rule the response should meet, such as "the status is 201". |
+| Agent | A coding assistant such as Claude Code, Codex or Cursor. |
+
+## You and your agent
+
+Once you <a href={to("docs/agents/")}>connect an agent</a>, it can add requests, send them and read the answers in the same Inpost you have open. Its changes appear in your window, and yours are there for it to read. Before you do, read <a href={to("docs/agent-access/")}>what an agent can reach</a>.
+
+## Where your work lives
+
+Your requests, values and history are saved in a file on your own computer. There is no account. <a href={to("docs/install/#where-your-data-is-kept")}>See where that file is</a> and how to back it up.
