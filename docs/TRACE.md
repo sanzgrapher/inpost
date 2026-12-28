@@ -77,6 +77,11 @@ Not filed: Timeline / Debug tabs, OAuth 1 / JWT, roles and presence (after sync,
 
 ## Trace log (newest first)
 
+### 2026-12-28 — Docs list and tool rows
+**User asked:** Space at the sides of the MCP tool rows; the docs list's scrollbar sat on the rows; its section titles had no hierarchy.
+**Did:** Rows have side padding. The docs list has a separate strip for its scrollbar, shown only while in use; larger dark section titles, lighter links, a line between sections; the open page is always in view. `site.yml` publishes in its own job, because two runs failed when GitHub could not yet see the upload.
+**Checked:** in Chrome with real scrollbars at desktop width, and at phone width.
+
 ### 2026-12-28 — MCP on the website
 **User asked:** An MCP section showing the main tools, a separate page with more detail, the theory in the docs under an MCP section, the website field on the GitHub repo, and an updated README.
 **Did:** Home page section with six tools (`Tools.astro`), `/mcp/` listing every tool, docs page "How MCP works in Inpost", docs group renamed to "MCP and agents", MCP in the top menu. The tool list is `site/src/mcp.ts`; the site build stops when its names differ from `mcp/src/tools.ts`, so a new tool needs a line there. README: links, tool table, access warning, pictures of the current interface. Repo website set. Corrected the Yaak comparison: its in-app MCP plugin is deprecated, the MCP server is now in its command line.

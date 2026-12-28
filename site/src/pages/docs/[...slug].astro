@@ -45,16 +45,18 @@ const parts = headings.filter((h) => h.depth === 2);
 </Base>
 
 <style>
-  .docs { display: grid; grid-template-columns: 220px minmax(0, 780px) 190px; justify-content: space-between; gap: clamp(28px, 4vw, 70px); padding: 30px var(--gut) 110px; border-top: 1px solid var(--line); }
-  .side { --pad: 12px; position: sticky; top: 24px; align-self: start; margin-left: calc(var(--pad) * -1); max-height: calc(100vh - 40px); overflow-y: auto; }
+  .docs { display: grid; grid-template-columns: 240px minmax(0, 780px) 190px; justify-content: space-between; gap: clamp(28px, 4vw, 70px); padding: 30px var(--gut) 110px; border-top: 1px solid var(--line); }
+  .side { --pad: 12px; position: sticky; top: 24px; align-self: start; margin-left: calc(var(--pad) * -1); max-height: calc(100vh - 112px); margin-top: -16px; padding: 16px 12px 40px 0; overflow-y: auto; scrollbar-width: thin; scrollbar-gutter: stable; scrollbar-color: transparent transparent; transition: scrollbar-color 0.2s; mask: linear-gradient(transparent, #000 16px calc(100% - 40px), transparent); }
+  /* The scrollbar has its own strip beside the rows, and shows only while the list is in use. */
+  .side:hover, .side:focus-within { scrollbar-color: #b4b4ad transparent; }
   summary { display: none; }
-  .side h2, aside h2 { font: 600 14px/1.2 var(--sans); letter-spacing: 0; color: var(--muted); }
+  .side h2, aside h2 { font: 600 21px/1.15 var(--head); letter-spacing: -0.01em; color: var(--ink); }
   .side h2, .side a, summary { padding-inline: var(--pad); }
-  .side section + section { margin-top: 26px; }
+  .side section + section { margin-top: 24px; padding-top: 22px; border-top: 1px solid var(--line); }
   .side ul, aside ul { list-style: none; margin: 8px 0 0; padding: 0; }
-  .side a, aside a { display: block; padding-block: 5px; font-size: 16px; text-decoration: none; }
-  .side a { padding-block: 7px; border-radius: 5px; line-height: 1.35; transition: background 0.15s; }
-  .side a:hover { background: var(--paper-2); }
+  .side a, aside a { display: block; padding-block: 5px; font-size: 15.5px; text-decoration: none; }
+  .side a { padding-block: 6px; color: var(--muted); border-radius: 5px; line-height: 1.35; transition: background 0.15s; }
+  .side a:hover { background: var(--paper-2); color: var(--ink); }
   aside a:hover { text-decoration: underline; }
   .side a[aria-current] { font-weight: 600; background: var(--blue); color: #fff; }
   h1 { font-size: clamp(40px, 5vw, 68px); }
@@ -68,10 +70,10 @@ const parts = headings.filter((h) => h.depth === 2);
   .turn .next { margin-left: auto; text-align: right; }
 
 
-  @media (max-width: 1180px) { .docs { grid-template-columns: 210px minmax(0, 1fr); } aside { display: none; } }
+  @media (max-width: 1180px) { .docs { grid-template-columns: 230px minmax(0, 1fr); } aside { display: none; } }
   @media (max-width: 800px) {
     .docs { display: block; padding-top: 14px; }
-    .side { position: static; max-height: none; margin-bottom: 30px; }
+    .side { position: static; max-height: none; margin-top: 0; margin-right: calc(var(--pad) * -1); margin-bottom: 30px; padding: 0; mask: none; scrollbar-gutter: auto; }
     summary { display: list-item; padding-block: 10px; font-weight: 600; cursor: pointer; }
     .side nav { padding: 12px 0 20px; border-bottom: 1px solid var(--line); }
     .side a { padding-block: 9px; }
