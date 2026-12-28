@@ -1,0 +1,55 @@
+---
+name: "Insomnia"
+title: "Inpost vs Insomnia: accounts, storage and AI agents compared"
+description: "Insomnia handles more kinds of request and lets you choose where work is stored. Inpost needs no account and has your agent built in."
+order: 2
+best: "You need gRPC, GraphQL or WebSocket, or want to choose between local, Git and cloud storage."
+facts:
+  price: "Free plan. Pro is $12 and Enterprise is $45 per user a month."
+  account: "Needed for most features. Scratch Pad works without one."
+  storage: "Your choice: on your computer, in Git, or in their encrypted cloud."
+  source: "Open, Apache 2.0 license."
+  agent: "Koh, a command line in tech preview, lets agents list collections and requests and import OpenAPI files. It needs a Git project."
+  requests: "HTTP, GraphQL, gRPC, WebSocket, Socket.IO, SSE and SOAP."
+  tests: "JavaScript tests and scripts, a collection runner, and the Inso command line for CI. Mock servers too."
+  team: "Through Git, free for up to 3 users, or through their cloud."
+sources:
+  - { label: "pricing", href: "https://insomnia.rest/pricing" }
+  - { label: "storage", href: "https://developer.konghq.com/insomnia/storage/" }
+  - { label: "Koh", href: "https://developer.konghq.com/koh/" }
+  - { label: "source code", href: "https://github.com/Kong/insomnia" }
+---
+import Board from "../../components/Board.astro";
+import Cut from "../../components/Cut.astro";
+import Thread from "../../components/Thread.astro";
+import urlVar from "../../assets/app/doc-url-var.webp";
+import envTable from "../../assets/app/doc-envtable.webp";
+import { to } from "../../site";
+
+## Choose Insomnia if
+
+- You send gRPC, GraphQL, WebSocket or SOAP requests.
+- You want collections in Git, or synced between computers.
+- You are building an MCP server. Insomnia can connect to one and test it. Inpost can't.
+
+## Choose Inpost if
+
+- You want the whole app without an account. Insomnia keeps most features for signed-in users.
+- You want an agent to create, change and send requests, and to read the answers.
+- You like checks you fill in as a table, without writing JavaScript.
+
+## Environments work much the same
+
+Both let you write a name in a request and keep its value in an environment. In Inpost you write `{{baseUrl}}`, and the active environment decides which server gets the request. Press <kbd>Shift</kbd> <kbd>Tab</kbd> to switch.
+
+<Board label="A name in the address is replaced by its saved value" tone="green" fold={1} ratio="1.5">
+  <Cut src={urlVar} x={6} y={10} w={88} alt="An address made of baseUrl and orderId" />
+  <Cut src={envTable} crop={[0, 0, 976, 330]} x={6} y={40} w={88} alt="Saved values: baseUrl, token, orderId and secret" />
+  <Thread from={[36, 20]} to={[76, 53]} />
+</Board>
+
+## Bring your work from Insomnia
+
+Inpost can't open an Insomnia export yet. If your project has an OpenAPI 3 file, <a href={to("docs/import-export/")}>import that</a>. For single requests, copy them as curl in Insomnia and paste them into Inpost's address bar.
+
+Add your environments by hand. They are not part of an OpenAPI file.

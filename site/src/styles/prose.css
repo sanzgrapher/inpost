@@ -1,0 +1,22 @@
+/* Written pages: docs and comparisons. */
+article .prose { margin-top: 38px; }
+article .prose > * + * { margin-top: 18px; }
+article .prose h2 { font-size: 34px; margin-top: 58px; scroll-margin-top: 20px; }
+article .prose h3 { font-size: 23px; margin-top: 34px; }
+article .prose .board-wrap { margin-block: 32px; }
+article .prose ul, article .prose ol { padding-left: 1.3em; }
+article .prose li + li { margin-top: 8px; }
+article .prose :where(p, li, td, th, h2, h3) > code { padding: 0.1em 0.34em; border-radius: 3px; background: var(--paper-2); overflow-wrap: anywhere; }
+article .prose td > code { overflow-wrap: normal; }
+article .prose th, article .prose td:has(> kbd) { white-space: nowrap; }
+article .prose pre { padding: 16px 18px; border-radius: 6px; overflow-x: auto; font-size: 15px; line-height: 1.55; }
+article .prose table { display: block; width: 100%; overflow-x: auto; border-collapse: collapse; font-size: 16px; }
+article .prose th, article .prose td { padding: 11px 18px 11px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+article .prose blockquote { margin-inline: 0; padding: 16px 20px; border-radius: 5px; background: #fff0b8; }
+article .prose blockquote p + p { margin-top: 10px; }
+article .prose kbd { padding: 0.12em 0.45em; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; background: #fff; font: 500 0.86em var(--mono); }
+
+@media (max-width: 800px) {
+  article .prose .board-wrap { margin-inline: calc(var(--gut) * -1); }
+  article .prose .board { border-radius: 0; }
+}

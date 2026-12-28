@@ -1,6 +1,7 @@
 ---
 import { getCollection, render } from "astro:content";
 import Base from "../../layouts/Base.astro";
+import "../../styles/prose.css";
 import { to } from "../../site";
 
 export async function getStaticPaths() {
@@ -66,28 +67,10 @@ const parts = headings.filter((h) => h.depth === 2);
   .turn span { display: block; margin-bottom: 4px; font: 400 15px/1.2 var(--sans); color: var(--muted); }
   .turn .next { margin-left: auto; text-align: right; }
 
-  .prose { margin-top: 38px; }
-  .prose :global(> * + *) { margin-top: 18px; }
-  .prose :global(h2) { font-size: 34px; margin-top: 58px; scroll-margin-top: 20px; }
-  .prose :global(h3) { font-size: 23px; margin-top: 34px; }
-  .prose :global(.board-wrap) { margin-block: 32px; }
-  .prose :global(ul), .prose :global(ol) { padding-left: 1.3em; }
-  .prose :global(li + li) { margin-top: 8px; }
-  .prose :global(:where(p, li, td, th, h2, h3) > code) { padding: 0.1em 0.34em; border-radius: 3px; background: var(--paper-2); overflow-wrap: anywhere; }
-  .prose :global(td > code) { overflow-wrap: normal; }
-  .prose :global(th), .prose :global(td:has(> kbd)) { white-space: nowrap; }
-  .prose :global(pre) { padding: 16px 18px; border-radius: 6px; overflow-x: auto; font-size: 15px; line-height: 1.55; }
-  .prose :global(table) { display: block; width: 100%; overflow-x: auto; border-collapse: collapse; font-size: 16px; }
-  .prose :global(th), .prose :global(td) { padding: 11px 18px 11px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
-  .prose :global(blockquote) { margin-inline: 0; padding: 16px 20px; border-radius: 5px; background: #fff0b8; }
-  .prose :global(blockquote p + p) { margin-top: 10px; }
-  .prose :global(kbd) { padding: 0.12em 0.45em; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; background: #fff; font: 500 0.86em var(--mono); }
 
   @media (max-width: 1180px) { .docs { grid-template-columns: 210px minmax(0, 1fr); } aside { display: none; } }
   @media (max-width: 800px) {
     .docs { display: block; padding-top: 14px; }
-    .prose :global(.board-wrap) { margin-inline: calc(var(--gut) * -1); }
-    .prose :global(.board) { border-radius: 0; }
     .side { position: static; max-height: none; margin-bottom: 30px; }
     summary { display: list-item; padding-block: 10px; font-weight: 600; cursor: pointer; }
     .side nav { padding: 12px 0 20px; border-bottom: 1px solid var(--line); }

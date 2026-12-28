@@ -1,0 +1,59 @@
+---
+import { getCollection, render } from "astro:content";
+import { checked, rows } from "../../compare";
+import Base from "../../layouts/Base.astro";
+import { repo, to } from "../../site";
+import "../../styles/prose.css";
+
+export async function getStaticPaths() {
+  const pages = (await getCollection("compare")).sort((a, b) => a.data.order - b.data.order);
+  return pages.map((page) => ({ params: { tool: page.id }, props: { page, others: pages.filter((p) => p !== page) } }));
+}
+const { page, others } = Astro.props;
+const { name, title, description, facts, sources } = page.data;
+const { Content } = await render(page);
+---
+<Base title={title} description={description}>
+  <article>
+    <h1>Inpost vs {name}</h1>
+    <p class="intro">{description}</p>
+    {/* Roles are written out because phones lay the table out as blocks. */}
+    <table role="table" aria-label={`Inpost and ${name} side by side`}>
+      <thead role="rowgroup"><tr role="row"><td role="cell"></td><th role="columnheader" scope="col">Inpost</th><th role="columnheader" scope="col">{name}</th></tr></thead>
+      <tbody role="rowgroup">
+        {rows.map(([key, label, ours]) => (
+          <tr role="row"><th role="rowheader" scope="row">{label}</th><td role="cell" data-name="Inpost">{ours}</td><td role="cell" data-name={name}>{facts[key]}</td></tr>
+        ))}
+      </tbody>
+    </table>
+    <div class="prose"><Content /></div>
+    <p class="acts"><a class="btn fill" href={to("#download")}>Download Inpost</a><a class="btn" href={to("docs/first-request/")}>Send your first request</a></p>
+    <section class="more">
+      <p>Compare with {others.map((o, i) => <>{i > 0 && (i === others.length - 1 ? " or " : ", ")}<a href={to(`compare/${o.id}/`)}>{o.data.name}</a></>)}, or <a href={to("compare/")}>see them all in one table</a>.</p>
+      <p>We make Inpost, so check what matters to you. Facts about {name} come from its own pages, read on {checked}: {sources.map((s, i) => <>{i > 0 && ", "}<a href={s.href}>{s.label}</a></>)}. Something wrong or out of date? <a href={`${repo}/issues`}>Tell us</a> and we will fix it. {name} is a name owned by its makers, who are not connected with Inpost.</p>
+    </section>
+  </article>
+</Base>
+
+<style>
+  article { max-width: 1000px; padding: 50px var(--gut) 110px; margin-inline: auto; }
+  h1 { font-size: clamp(44px, 7vw, 96px); }
+  .intro { margin-top: 20px; max-width: 46ch; font-size: 21px; line-height: 1.45; color: var(--muted); }
+  table { width: 100%; margin-top: 46px; border-collapse: collapse; table-layout: fixed; }
+  th, td { padding: 15px 24px 15px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+  thead th { font: 600 24px/1.2 var(--head); }
+  tbody th { width: 22%; font-weight: 600; }
+  thead td { width: 22%; }
+  .prose { max-width: 780px; }
+  .acts { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 60px; }
+  .more { display: grid; gap: 14px; max-width: 780px; margin-top: 60px; padding-top: 22px; border-top: 1px solid var(--line); font-size: 15px; color: var(--muted); }
+  @media (max-width: 800px) {
+    article { padding-top: 26px; }
+    thead { display: none; }
+    table, tbody { display: block; }
+    tr { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 18px; padding: 16px 0; border-bottom: 1px solid var(--line); }
+    tbody th { grid-column: 1 / -1; width: auto; font: 600 21px/1.2 var(--head); }
+    th, td { padding: 0; border: 0; }
+    td::before { content: attr(data-name); display: block; font-size: 14px; color: var(--muted); }
+  }
+</style>

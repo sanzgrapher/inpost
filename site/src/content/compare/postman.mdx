@@ -1,0 +1,61 @@
+---
+name: "Postman"
+title: "Inpost vs Postman: price, accounts and AI agents compared"
+description: "Postman is a large platform for teams that build APIs. Inpost is a small, free desktop app for one person and their coding agent."
+order: 1
+best: "You need a full platform: shared workspaces, mock servers, monitors and many kinds of request."
+facts:
+  price: "Free for 1 user. Solo is $9 a month and Team is $19 per user a month, billed yearly."
+  account: "Needed for collections and environments. Without one you can still send requests, write tests and see your history."
+  storage: "In Postman's cloud. In the desktop app, Native Git can also keep collections as files in your repository."
+  source: "Closed."
+  agent: "An official MCP server that manages and runs collections in your Postman account, and a command line that works on files in your repository."
+  requests: "HTTP, GraphQL, gRPC, WebSocket, Socket.IO and MQTT."
+  tests: "JavaScript tests and scripts, a collection runner and a command line. Mock servers and monitors too."
+  team: "Shared workspaces, on the Team plan."
+sources:
+  - { label: "pricing", href: "https://www.postman.com/pricing/" }
+  - { label: "working without an account", href: "https://learning.postman.com/docs/getting-started/basics/using-api-client/" }
+  - { label: "Native Git", href: "https://learning.postman.com/docs/use/native-git/overview" }
+  - { label: "MCP server", href: "https://learning.postman.com/docs/reference/postman-api/postman-mcp-server/overview" }
+---
+import Board from "../../components/Board.astro";
+import Cut from "../../components/Cut.astro";
+import Note from "../../components/Note.astro";
+import prompt from "../../assets/app/doc-prompt.webp";
+import agentStatus from "../../assets/app/doc-status.webp";
+import { to } from "../../site";
+
+## Choose Postman if
+
+- Your team works in shared collections every day.
+- You need mock servers, monitors, GraphQL, gRPC or WebSocket.
+- You run API tests in CI. Inpost has no command line for that.
+
+## Choose Inpost if
+
+- You want collections, environments and history without signing up.
+- You want your saved work on your own computer and not in a company's cloud.
+- You work with a coding agent, and want to watch its requests appear in the app and run them yourself.
+
+## The difference with agents
+
+Postman's agent server works on the collections in your Postman account. Inpost's works inside the app on your screen. When your agent adds a request, it appears in your list. When it sends one, the answer is in your History, next to your own.
+
+<Board label="Connecting an agent to Inpost" tone="navy" fold={1} ratio="2.1">
+  <Cut src={prompt} x={6} y={17} w={88} alt="The setup prompt with a Copy button" />
+  <Cut src={agentStatus} crop={[4, 0, 640, 74]} x={6} y={62} w={66} alt="Connected, with the time an agent last used it" />
+  <Note x={6} y={52}>After your agent's first call</Note>
+</Board>
+
+A connected agent can read every value you save in Inpost, tokens included. <a href={to("docs/agent-access/")}>Read what it can reach</a> before you connect one.
+
+## Bring your work from Postman
+
+Inpost can't open a Postman collection file yet. These work today:
+
+- **You have an OpenAPI file.** <a href={to("docs/import-export/")}>Import it</a>, and you get a collection with folders.
+- **You need a few requests.** Copy each one as cURL in Postman and paste it into Inpost's address bar.
+- **You have a whole collection.** Export it from Postman, then ask your connected agent to read the file and create the requests. Take real tokens out of the file first.
+
+Short scripts often run as they are, because Inpost also accepts `pm.` names. `pm.sendRequest` and `require` don't work. <a href={to("docs/scripts/")}>See what scripts can use</a>.

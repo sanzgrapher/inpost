@@ -27,6 +27,8 @@ Inpost is a fast desktop app for building, sending and testing HTTP requests. Yo
 - **Small and native.** Built with Rust and Tauri, not Electron: the Windows installer is about 6 MB and the macOS one under 10 MB.
 - **Free and open source.** MIT licensed, with no paid tier.
 
+**[Website](https://sanzgrapher.github.io/inpost/)** · **[Docs](https://sanzgrapher.github.io/inpost/docs/)** · **[Compare with Postman and others](https://sanzgrapher.github.io/inpost/compare/)**
+
 ## Features
 
 | Area | What you get |

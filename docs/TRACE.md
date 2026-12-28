@@ -77,6 +77,12 @@ Not filed: Timeline / Debug tabs, OAuth 1 / JWT, roles and presence (after sync,
 
 ## Trace log (newest first)
 
+### 2026-12-28 — Comparison pages and search
+**User asked:** Pages comparing Inpost with Postman and other alternatives, so Google finds the site.
+**Did:** `/compare/` (all in one table) and one page each for Postman, Insomnia, Bruno, Hoppscotch and Yaak. Facts live in `site/src/content/compare/*.mdx`, the Inpost column in `site/src/compare.ts`. Added `sitemap.xml`, app details for search engines on the home page, and links from the footer, home page and README. Shared text styles moved to `site/src/styles/prose.css`.
+**Checked:** every fact against the maker's own pages on 2026-12-28 (linked on each page), except that Postman is closed source and that signed-out Hoppscotch works locally; links, sitemap against built pages, phone and desktop width in Chrome.
+**Needs next:** User adds the site to Google Search Console and submits the sitemap. Recheck prices now and then, and update `checked` in `compare.ts`. When Inpost gains something (WebSocket, Postman import), update the pages.
+
 ### 2026-12-28 — Full docs
 **User asked:** Docs that explain everything Inpost does and how it works; then check them, fix what is wrong and publish.
 **Did:** 21 pages in five groups: Start, Build requests, Check and reuse, Work with an agent, Look things up. `Thread` draws the line between two cut-outs. Corrected demo data in the home page pictures (check names, script console) and the installer sizes in the README.

@@ -1,0 +1,54 @@
+---
+name: "Bruno"
+title: "Inpost vs Bruno: Git files or an app your agent shares"
+description: "Both are free, open source and work without an account. Bruno keeps requests as files for Git. Inpost keeps them in the app, where you and your agent both work."
+order: 3
+best: "You want requests stored as plain files, reviewed and shared through Git."
+facts:
+  price: "Free. Pro is $6, Ultimate $11 and Enterprise $18 per user a month, billed yearly."
+  account: "None."
+  storage: "Plain text files in a folder you choose, made for Git."
+  source: "Open, MIT license. Paid plans add features."
+  agent: "An official MCP server, free. It edits your collection files and sends through Bruno's command line. Secret variables are hidden from the agent."
+  requests: "HTTP, GraphQL, gRPC, WebSocket and SOAP."
+  tests: "Assertions, JavaScript tests and scripts, a collection runner, and a command line for CI."
+  team: "Through Git. The free plan has 2 workspaces and works with public Git providers."
+sources:
+  - { label: "pricing", href: "https://www.usebruno.com/pricing" }
+  - { label: "source code", href: "https://github.com/usebruno/bruno" }
+  - { label: "MCP server", href: "https://blog.usebruno.com/introducing-bruno-mcp-server" }
+  - { label: "documentation", href: "https://docs.usebruno.com/api-client/overview" }
+---
+import Board from "../../components/Board.astro";
+import Cut from "../../components/Cut.astro";
+import Note from "../../components/Note.astro";
+import log from "../../assets/app/doc-log.webp";
+import { to } from "../../site";
+
+## Choose Bruno if
+
+- You want requests in the same repository as your code, with changes reviewed like code.
+- Your team already shares everything through Git.
+- You want secrets kept from your agent. Bruno hides secret variables from it. Inpost doesn't yet.
+- You run tests in CI, or need GraphQL, gRPC or WebSocket.
+
+## Choose Inpost if
+
+- You don't want request files in your repository.
+- You want each send kept, yours and your agent's, so either of you can look back at what was sent and what came back.
+- You want folders, environments and workspaces without a paid plan or a limit on how many.
+
+## Two ways to work with an agent
+
+With Bruno, an agent edits files and sends through a separate command line. With Inpost, it uses the app you have open. You can watch each call arrive, and open what it made straight away.
+
+<Board label="Calls from an agent, as Inpost lists them" tone="green" fold={3} ratio="1.9">
+  <Cut src={log} x={8} y={16} w={84} alt="MCP bridge log with four calls, all answered 200" />
+  <Note x={8} y={77}>Newest call at the top</Note>
+</Board>
+
+The cost of that is that Inpost has to be running, and a connected agent can read every saved value. <a href={to("docs/agent-access/")}>See what it can reach</a>.
+
+## Bring your work from Bruno
+
+Inpost can't open Bruno files yet. Because they are plain text, a connected agent can read the folder and create the same requests in Inpost. If you have an OpenAPI 3 file, <a href={to("docs/import-export/")}>import that instead</a>.

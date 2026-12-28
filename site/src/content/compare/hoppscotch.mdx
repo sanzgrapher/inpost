@@ -1,0 +1,53 @@
+---
+name: "Hoppscotch"
+title: "Inpost vs Hoppscotch: accounts, hosting and AI agents"
+description: "Hoppscotch runs in a browser, as an app, or on your own server. Inpost is a desktop app that keeps its work, and its agent connection, on your computer."
+order: 4
+best: "You want to work in a browser, or host the tool on your own server for a team."
+facts:
+  price: "Free. Business is $6 and Enterprise is $11 per user a month, billed yearly."
+  account: "Needed for sync, teams and the MCP server."
+  storage: "In your browser or app, and in their cloud once you sign in. You can also run your own server."
+  source: "Open, MIT license."
+  agent: "An official MCP server that can read, change and run requests. It needs an account, or your own server."
+  requests: "HTTP, GraphQL, WebSocket, SSE, Socket.IO and MQTT."
+  tests: "JavaScript tests and scripts, a collection runner, and a command line in alpha."
+  team: "Team workspaces, on the Business plan."
+sources:
+  - { label: "pricing", href: "https://hoppscotch.com/pricing" }
+  - { label: "source code", href: "https://github.com/hoppscotch/hoppscotch" }
+  - { label: "MCP server", href: "https://docs.hoppscotch.io/documentation/clients/mcp-server/overview" }
+  - { label: "local requests", href: "https://docs.hoppscotch.io/documentation/features/interceptor" }
+---
+import Board from "../../components/Board.astro";
+import Cut from "../../components/Cut.astro";
+import Note from "../../components/Note.astro";
+import checks from "../../assets/app/doc-checks.webp";
+import results from "../../assets/app/doc-results.webp";
+import { to } from "../../site";
+
+## Choose Hoppscotch if
+
+- You can't install software, or move between computers a lot.
+- You want to host it yourself for a team.
+- You work with WebSocket, SSE, Socket.IO, MQTT or GraphQL.
+
+## Choose Inpost if
+
+- You mostly test servers on your own computer. In a browser, Hoppscotch needs a helper to get past cross-site rules (CORS). Inpost never does, and neither does Hoppscotch's own desktop app.
+- Your local server uses HTTPS with your own certificate. Inpost accepts <a href={to("docs/settings/")}>certificates your computer already trusts</a>.
+- You want to connect an agent without an account or a server.
+
+## Checks without code
+
+In Hoppscotch you write tests in JavaScript. Inpost has scripts too, but most checks fit in a table: what to look at, and what it should be.
+
+<Board label="Rules on top, results below" tone="blue" fold={3} ratio="1.25">
+  <Cut src={checks} crop={[0, 0, 1008, 416]} x={6} y={7} w={84} alt="Checks: status 201, currency NPR, status open, paid true" />
+  <Cut src={results} x={12} y={61} w={82} alt="Three checks pass. The paid check fails: got false" />
+  <Note x={12} y={54}>Expected paid to be true. Got false.</Note>
+</Board>
+
+## Bring your work from Hoppscotch
+
+Inpost can't open a Hoppscotch collection file yet. Copy a request as cURL and paste it into Inpost's address bar, or <a href={to("docs/import-export/")}>import an OpenAPI 3 file</a> if you have one.

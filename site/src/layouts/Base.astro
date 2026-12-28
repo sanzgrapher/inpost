@@ -23,14 +23,17 @@ const social = new URL(to("social.jpg"), Astro.site);
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={url} />
+    <link rel="sitemap" href={to("sitemap.xml")} />
     <link rel="icon" type="image/png" href={to("favicon.png")} />
     <meta name="theme-color" content="#f3f3f0" />
+    <meta property="og:site_name" content="Inpost" />
     <meta property="og:type" content="website" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={url} />
     <meta property="og:image" content={social} />
     <meta name="twitter:card" content="summary_large_image" />
+    <slot name="head" />
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
@@ -46,6 +49,7 @@ const social = new URL(to("social.jpg"), Astro.site);
     <footer class="foot">
       <p>Inpost is free, open source and MIT licensed.</p>
       <a href={to("docs/")}>Docs</a>
+      <a href={to("compare/")}>Compare</a>
       <a href={`${repo}/issues`}>Report a problem</a>
       <a href={`${repo}/releases`}>Release notes</a>
     </footer>

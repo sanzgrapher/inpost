@@ -1,0 +1,57 @@
+---
+name: "Yaak"
+title: "Inpost vs Yaak: license, tests and AI agents compared"
+description: "Two small desktop apps that work without an account. Yaak handles more kinds of request and encrypts secrets. Inpost has checks and scripts, and is free at work."
+order: 5
+best: "You need gRPC, GraphQL or WebSocket in a small app, or want saved secrets encrypted."
+facts:
+  price: "Free for personal use. At work, $79 a year or $349 once for one person, or $149 per user a year for a business."
+  account: "None to use the app. Licenses are tied to one."
+  storage: "On your computer. It can also sync to a folder as files for Git, and encrypt secrets."
+  source: "Open, MIT license. The ready-made apps need a paid license for work."
+  agent: "An MCP server plugin and a command line. Both can create, change and send requests."
+  requests: "HTTP, GraphQL, gRPC, WebSocket and SSE."
+  tests: "No request scripts. The command line can run a folder in order."
+  team: "Through Git or a synced folder."
+sources:
+  - { label: "pricing", href: "https://yaak.app/pricing" }
+  - { label: "MCP server", href: "https://yaak.app/docs/getting-started/mcp-server" }
+  - { label: "scripting", href: "https://yaak.app/docs/templating/pre-post-request-scripting" }
+  - { label: "running many requests", href: "https://yaak.app/docs/advanced/running-multiple-requests" }
+  - { label: "secrets", href: "https://yaak.app/docs/collaboration/secrets-encryption" }
+---
+import Board from "../../components/Board.astro";
+import Cut from "../../components/Cut.astro";
+import Note from "../../components/Note.astro";
+import folder from "../../assets/app/doc-folder.webp";
+import run from "../../assets/app/doc-run.webp";
+import { to } from "../../site";
+
+## Choose Yaak if
+
+- You send gRPC, GraphQL, WebSocket or SSE requests.
+- You want saved secrets encrypted. Inpost saves them as plain text on your computer.
+- You want requests synced to a folder for Git.
+- You are moving from Postman, Insomnia or Bruno. Yaak imports their collections. Inpost doesn't yet.
+
+## Choose Inpost if
+
+- You want to use it at work without buying a license.
+- You want to check answers, or run JavaScript before and after a request.
+- You want your agent to look back at earlier sends and their answers.
+
+## Run a folder in order
+
+Inpost sends a folder from top to bottom, carries values from one answer into the next request, and stops when a check fails. Yaak can run a folder in order from its command line. In its window, **Send All** sends everything at once.
+
+<Board label="A folder runs from top to bottom" tone="navy" fold={4} ratio="1.5">
+  <Cut src={folder} crop={[8, 0, 474, 404]} x={6} y={8} w={50} alt="The Orders folder with five requests" />
+  <Cut src={run} x={34} y={80} w={60} alt="Run finished. 5 of 5 ok, saved orderId" />
+  <Note x={61} y={9}>Top to bottom</Note>
+</Board>
+
+<a href={to("docs/run/")}>How saving values and running folders works</a>.
+
+## Bring your work from Yaak
+
+Use **Copy as cURL** in Yaak and paste the command into Inpost's address bar. If you have an OpenAPI 3 file for the API, <a href={to("docs/import-export/")}>import that</a> to get everything at once.
