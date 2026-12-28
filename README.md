@@ -11,7 +11,10 @@
 <p align="center">
   <b><a href="https://github.com/sanzgrapher/inpost/releases/latest">Download</a></b> ·
   <a href="#connect-your-ai-agent">Connect your AI agent</a> ·
-  <a href="#features">Features</a>
+  <a href="https://sanzgrapher.github.io/inpost/">Website</a> ·
+  <a href="https://sanzgrapher.github.io/inpost/docs/">Docs</a> ·
+  <a href="https://sanzgrapher.github.io/inpost/mcp/">MCP tools</a> ·
+  <a href="https://sanzgrapher.github.io/inpost/compare/">Compare</a>
 </p>
 
 Inpost is a fast desktop app for building, sending and testing HTTP requests. Your AI agent works in the same app, on the same collections: it writes a request, you see it appear, and either of you can run it.
@@ -26,8 +29,6 @@ Inpost is a fast desktop app for building, sending and testing HTTP requests. Yo
 - **Yours, on your machine.** Collections, environments and history live in a local database. There is no account to create and nothing to sync.
 - **Small and native.** Built with Rust and Tauri, not Electron: the Windows installer is about 6 MB and the macOS one under 10 MB.
 - **Free and open source.** MIT licensed, with no paid tier.
-
-**[Website](https://sanzgrapher.github.io/inpost/)** · **[Docs](https://sanzgrapher.github.io/inpost/docs/)** · **[Compare with Postman and others](https://sanzgrapher.github.io/inpost/compare/)**
 
 ## Features
 
@@ -44,7 +45,7 @@ Inpost is a fast desktop app for building, sending and testing HTTP requests. Yo
 | **Local HTTPS** | Works with mkcert and company certificates |
 
 <p align="center">
-  <img src="docs/assets/tests.webp" alt="The Tests tab in Inpost: five checks on a response, all passing" width="100%">
+  <img src="docs/assets/tests.webp" alt="The Tests tab in Inpost: three checks on a response, all passing" width="100%">
 </p>
 
 ## Install
@@ -85,7 +86,24 @@ Then ask for what you need:
 
 > Create a "Sign in" request in my Store API collection, save the token to the environment, and test that it returns 200.
 
-Inpost has to be running for this to work. Turn on **Settings → General → Keep running when the window is closed** to leave it in the tray. The full tool list is in [docs/MCP.md](docs/MCP.md).
+Inpost has to be running for this to work. Turn on **Settings → General → Keep running when the window is closed** to leave it in the tray.
+
+### What it can do
+
+These tools do most of the work:
+
+| Tool | What it does |
+|---|---|
+| `create_request`, `update_request` | Write a request with its body, auth, checks and scripts |
+| `run_request` | Send it, and read the answer and which checks passed |
+| `run_folder` | Send a folder in order, passing saved values along |
+| `get_history` | Read exactly what was sent and what came back |
+| `set_environment_vars` | Change a few values and leave the rest |
+| `import_openapi` | Make a collection from an OpenAPI 3 file |
+
+[Every tool](https://sanzgrapher.github.io/inpost/mcp/#tools) · [How it works](https://sanzgrapher.github.io/inpost/docs/mcp/)
+
+> A connected agent can read every value saved in Inpost, including tokens. Use test keys. [What it can reach](https://sanzgrapher.github.io/inpost/docs/agent-access/)
 
 ## Good to know
 

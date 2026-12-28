@@ -1,0 +1,113 @@
+---
+import Base from "../layouts/Base.astro";
+import Board from "../components/Board.astro";
+import Copy from "../components/Copy.astro";
+import Cut from "../components/Cut.astro";
+import Note from "../components/Note.astro";
+import log from "../assets/app/doc-log.webp";
+import tree from "../assets/app/doc-folder.webp";
+import { agents } from "../icons";
+import { count, groups } from "../mcp";
+import { setupPrompt, to } from "../site";
+
+const id = (name: string) => name.toLowerCase().replaceAll(" ", "-");
+const said: [string, string][] = [
+  ["list_collections", "Finds your Orders API."],
+  ["create_request", "Adds Create order with a sample body."],
+  ["update_request", "Adds a check for 201, and saves the order's id."],
+  ["run_request", "Sends it, then reads the status and the checks."],
+];
+---
+<Base title={`Inpost MCP server: ${count} tools for testing APIs with your AI agent`} description="A free, local MCP server built into the Inpost desktop app. Claude Code, Codex, Cursor and other agents can write requests, send them and read the answers.">
+  <section class="hero">
+    <h1>An MCP server that comes with the app</h1>
+    <div class="lead">
+      <p>MCP is how coding agents use other programs. Inpost has it built in: {count} tools to write requests, send them and read what came back, in the same window you use.</p>
+      <div class="get">
+        <p class="fine">With Inpost open, give this to your agent. You need Node.js.</p>
+        <Copy text={setupPrompt} />
+        <ul>{agents.map((a) => <li><svg viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d={a.path} /></svg>{a.name}</li>)}</ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="run">
+    <div>
+      <h2>One sentence, four calls</h2>
+      <p class="ask">Add a Create order request to my Orders API, and check that it works.</p>
+      <ol>
+        {said.map(([tool, does]) => <li><code>{tool}</code><span>{does}</span></li>)}
+      </ol>
+      <p>You see each step in the app. If the send fails, both of you can open it and look.</p>
+    </div>
+    <Board label="The new requests in the list, and the calls that made them" tone="green" fold={2} ratio="1.08">
+      <Cut src={tree} crop={[8, 0, 474, 404]} x={6} y={7} w={54} alt="The Orders folder in the list of requests" />
+      <Cut src={log} x={16} y={67} w={78} alt="Four calls from an agent, all answered 200" />
+      <Note x={64} y={8}>In your list</Note>
+      <Note x={64} y={59}>Each call</Note>
+    </Board>
+  </section>
+
+  <section class="all" id="tools">
+    <h2>All {count} tools</h2>
+    <nav aria-label="Tool groups">{groups.map((g) => <a href={`#${id(g.name)}`}>{g.name}</a>)}</nav>
+    {groups.map((g) => (
+      <section class="group" id={id(g.name)}>
+        <div><h3>{g.name}</h3><p>{g.about}</p></div>
+        <dl>
+          {g.tools.map(([name, does, needs]) => <div><dt><code>{name}</code></dt><dd>{does}{needs && <span>Needs {needs}</span>}</dd></div>)}
+        </dl>
+      </section>
+    ))}
+  </section>
+
+  <section class="know">
+    <h2>Before you connect one</h2>
+    <div>
+      <p><b>It has full access.</b> A connected agent can read every value you save in Inpost, tokens included, and can change or delete requests. Use test keys. <a href={to("docs/agent-access/")}>What it can and can't reach</a></p>
+      <p><b>Inpost has to be running.</b> It can stay in the tray with its window closed. <a href={to("docs/settings/#keep-inpost-in-the-tray")}>Turn that on</a></p>
+      <p><b>The connection stays on your computer.</b> What the agent reads usually goes to the company that runs it. <a href={to("docs/mcp/")}>How the connection works</a></p>
+      <p><b>Connecting by hand?</b> There is a command for each agent. <a href={to("docs/agents/#set-it-up-yourself")}>Set it up yourself</a></p>
+    </div>
+  </section>
+</Base>
+
+<style>
+  section { padding-inline: var(--gut); }
+  .hero { padding-top: clamp(26px, 4vw, 64px); }
+  h1 { max-width: 14ch; font-size: clamp(48px, 8vw, 136px); line-height: 0.94; letter-spacing: -0.035em; }
+  .lead { display: grid; grid-template-columns: 1fr 1.1fr; align-items: start; gap: clamp(26px, 5vw, 84px); margin-top: clamp(26px, 3.4vw, 50px); }
+  .lead > p { max-width: 44ch; font-size: clamp(18px, 1.45vw, 21px); }
+  .get { display: grid; gap: 12px; min-width: 0; }
+  .fine { font-size: 15px; color: var(--muted); }
+  .get ul { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 4px 0 0; padding: 0; list-style: none; font-size: 15px; }
+  .get li { display: flex; align-items: center; gap: 7px; }
+  .get svg { width: 18px; height: 18px; }
+
+  h2 { font-size: clamp(38px, 5vw, 76px); }
+  .run { display: grid; grid-template-columns: 1fr 1.15fr; align-items: center; gap: clamp(28px, 5vw, 84px); padding-top: clamp(80px, 10vw, 150px); }
+  .run > * { min-width: 0; }
+  .ask { width: fit-content; margin-top: 26px; padding: 12px 16px; border-radius: 6px; background: var(--mark); font-size: 18px; }
+  ol { margin: 22px 0; padding: 0; list-style: none; }
+  ol li { display: flex; flex-wrap: wrap; gap: 2px 12px; padding: 13px 0; border-bottom: 1px solid var(--line); }
+  ol code { color: var(--blue); }
+  ol span { flex-basis: 100%; color: var(--muted); }
+
+  .all { padding-top: clamp(80px, 10vw, 150px); }
+  .all nav { display: flex; flex-wrap: wrap; gap: 6px 24px; margin-top: 22px; }
+  .group { display: grid; grid-template-columns: 1fr 2.4fr; gap: 20px clamp(28px, 5vw, 84px); padding: 0; margin-top: clamp(44px, 5vw, 76px); scroll-margin-top: 20px; }
+  .group > div p { margin-top: 10px; max-width: 30ch; color: var(--muted); }
+  h3 { font-size: 30px; }
+  dl { margin: 0; border-top: 1px solid var(--line); }
+  dl div { display: grid; grid-template-columns: 26ch 1fr; gap: 4px 24px; padding: 14px 0; border-bottom: 1px solid var(--line); transition: background 0.15s; }
+  dl div:hover { background: var(--paper-2); }
+  dt code { font-weight: 500; font-size: 16px; }
+  dd { margin: 0; }
+  dd span { display: block; font-size: 15px; color: var(--muted); }
+
+  .know { display: grid; grid-template-columns: 1fr 1.6fr; gap: 26px clamp(28px, 5vw, 84px); padding-block: clamp(80px, 10vw, 150px); }
+  .know > div { display: grid; grid-template-columns: 1fr 1fr; gap: 26px clamp(22px, 3vw, 48px); }
+  .know b { display: block; font-size: 19px; }
+  @media (max-width: 900px) { .lead, .run, .group, .know { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 620px) { .know > div, dl div { grid-template-columns: minmax(0, 1fr); } }
+</style>

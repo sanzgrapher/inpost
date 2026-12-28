@@ -1,0 +1,64 @@
+---
+title: How MCP works in Inpost
+description: What happens between your agent and the app, and why Inpost has to be open.
+group: MCP and agents
+order: 14.5
+---
+import Board from "../../components/Board.astro";
+import Cut from "../../components/Cut.astro";
+import Note from "../../components/Note.astro";
+import log from "../../assets/app/doc-log.webp";
+import { count } from "../../mcp";
+import { to } from "../../site";
+
+MCP, the Model Context Protocol, is an open standard that lets an AI agent use another program. The program offers a list of **tools**. Each tool has a name, a description, and the values it needs. The agent reads that list and decides which tool to call.
+
+Inpost offers {count} of them. <a href={to("mcp/#tools")}>See every tool</a>.
+
+## What happens when you ask
+
+1. You ask your agent for something, such as "send Create order and tell me what comes back".
+2. The agent picks a tool, here `run_request`, and fills in which request to send.
+3. A small helper program passes the call to the Inpost you have open.
+4. Inpost sends the request, saves it in History, and returns the answer.
+5. The agent reads the answer and replies to you, or makes another call.
+
+## The two parts
+
+| Part | What it is |
+|---|---|
+| The helper | A file named `stdio.mjs` in <a href={to("docs/install/#where-your-data-is-kept")}>your data folder</a>. Your agent starts it with Node.js. It holds no data and only passes messages on. |
+| The app | Inpost listens for the helper on your own computer. It does the work: saving, sending and reading. |
+
+This is why Inpost has to be running, and why you need Node.js. Inpost puts a fresh copy of the helper in place each time it starts, so the two always match.
+
+## Why it works inside the app
+
+Your agent and you use the same collections, the same environments and the same way of sending. There is no second copy to keep in step.
+
+- A request your agent adds appears in your list straight away.
+- A request it sends goes out as if you had pressed **Send**, with the same auth, checks and scripts.
+- It can read a send that you made, so you can say "look at the last one that failed".
+
+<Board label="The list of calls an agent made" tone="green" fold={3} ratio="1.9">
+  <Cut src={log} x={8} y={16} w={84} alt="MCP bridge log with four calls, all answered 200" />
+  <Note x={8} y={77}>Newest call at the top</Note>
+</Board>
+
+Click **MCP on port …** at the bottom of the window to see this list.
+
+## IDs
+
+Agents find things by ID, not by name. To work on "Create order", an agent first lists your collections and requests to find the right one. If you have two with the same name, say which folder you mean.
+
+To point at one exact send, open it from History, press **Copy ID** and paste it to your agent.
+
+## Which environment is used
+
+A send uses your active environment. An agent can choose a different one for a single send, and yours stays as it was. That is how it can compare Local with Staging without changing your window.
+
+Values it saves while running, such as an `orderId`, are kept in the environment it used.
+
+## Keep it private
+
+Each time Inpost starts, it makes a new key, and the helper must show that key with every call. Nothing on your network can connect. Your agent itself is different: what it reads usually goes to the company that runs it. <a href={to("docs/agent-access/")}>What agents can do and reach</a> covers this.

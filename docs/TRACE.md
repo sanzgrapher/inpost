@@ -77,6 +77,12 @@ Not filed: Timeline / Debug tabs, OAuth 1 / JWT, roles and presence (after sync,
 
 ## Trace log (newest first)
 
+### 2026-12-28 — MCP on the website
+**User asked:** An MCP section showing the main tools, a separate page with more detail, the theory in the docs under an MCP section, the website field on the GitHub repo, and an updated README.
+**Did:** Home page section with six tools (`Tools.astro`), `/mcp/` listing every tool, docs page "How MCP works in Inpost", docs group renamed to "MCP and agents", MCP in the top menu. The tool list is `site/src/mcp.ts`; the site build stops when its names differ from `mcp/src/tools.ts`, so a new tool needs a line there. README: links, tool table, access warning, pictures of the current interface. Repo website set. Corrected the Yaak comparison: its in-app MCP plugin is deprecated, the MCP server is now in its command line.
+**Checked:** tool names and required inputs against the running server's own list; links; phone and desktop width in Chrome. No app code changed, so no app release.
+**Needs next:** Search Console (below).
+
 ### 2026-12-28 — Comparison pages and search
 **User asked:** Pages comparing Inpost with Postman and other alternatives, so Google finds the site.
 **Did:** `/compare/` (all in one table) and one page each for Postman, Insomnia, Bruno, Hoppscotch and Yaak. Facts live in `site/src/content/compare/*.mdx`, the Inpost column in `site/src/compare.ts`. Added `sitemap.xml`, app details for search engines on the home page, and links from the footer, home page and README. Shared text styles moved to `site/src/styles/prose.css`.
@@ -88,7 +94,7 @@ Not filed: Timeline / Debug tabs, OAuth 1 / JWT, roles and presence (after sync,
 **Did:** 21 pages in five groups: Start, Build requests, Check and reuse, Work with an agent, Look things up. `Thread` draws the line between two cut-outs. Corrected demo data in the home page pictures (check names, script console) and the installer sizes in the README.
 **Checked:** links and anchors; every page at phone and desktop width in Chrome; Next through all pages; labels, limits, shortcuts and script functions against the source. Not checked: Safari, Firefox.
 **Found in the app, not fixed or filed:** unticking a variable in an environment does nothing (`varsToJson` ignores it); "Show descriptions" text is not saved; "Export as OpenAPI 3.0" writes 3.2.0 when folders are nested; the variable popover says "Globals" for the environment named "Global".
-**Needs next:** Fix or file those. README images still show the old look.
+**Needs next:** Fix or file those.
 
 ### 2026-12-28 — Website (`site/`)
 **User asked:** An animated, professional Astro website on GitHub Pages using real screenshots and parts of the app, with no generic AI look; then docs with abstract pictures made from screenshots.

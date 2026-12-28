@@ -3,8 +3,8 @@ name: site
 on:
   push:
     branches: [main]
-    # package.json holds the version; the agent logos come from the app.
-    paths: ['site/**', 'package.json', 'src/AgentIcon.tsx', '.github/workflows/site.yml']
+    # package.json holds the version; the agent logos and the MCP tools come from the app.
+    paths: ['site/**', 'package.json', 'src/AgentIcon.tsx', 'mcp/src/tools.ts', '.github/workflows/site.yml']
   workflow_dispatch:
 
 permissions:

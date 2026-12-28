@@ -41,7 +41,8 @@ const social = new URL(to("social.jpg"), Astro.site);
       <a class="brand" href={to()}><Image src={logo} alt="" width={68} loading="eager" />Inpost</a>
       <nav aria-label="Main">
         <a href={to("docs/")} aria-current={docs ? "true" : undefined}>Docs</a>
-        <a href={repo}>GitHub</a>
+        <a href={to("mcp/")} aria-current={Astro.url.pathname === to("mcp/") ? "page" : undefined}>MCP</a>
+        <a class="wide" href={repo}>GitHub</a>
         <a href={to("#download")}>Download</a>
       </nav>
     </header>
@@ -50,6 +51,7 @@ const social = new URL(to("social.jpg"), Astro.site);
       <p>Inpost is free, open source and MIT licensed.</p>
       <a href={to("docs/")}>Docs</a>
       <a href={to("compare/")}>Compare</a>
+      <a href={repo}>GitHub</a>
       <a href={`${repo}/issues`}>Report a problem</a>
       <a href={`${repo}/releases`}>Release notes</a>
     </footer>

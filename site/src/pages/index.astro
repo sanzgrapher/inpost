@@ -7,8 +7,10 @@ import Switch from "../components/Switch.astro";
 import Chain from "../components/Chain.astro";
 import Themes from "../components/Themes.astro";
 import Copy from "../components/Copy.astro";
+import Tools from "../components/Tools.astro";
 import Fold from "../components/Fold.astro";
 import { agents } from "../icons";
+import { count } from "../mcp";
 import { downloads, releases, repo, setupPrompt, to, version } from "../site";
 
 const others = (await getCollection("compare")).sort((a, b) => a.data.order - b.data.order);
@@ -46,6 +48,14 @@ const facts: [string, string][] = [
   <Switch />
   <Chain />
   <Themes />
+
+  <section class="mcp" id="mcp">
+    <div class="head">
+      <h2>What your agent can do in Inpost</h2>
+      <p>An MCP server is built in, with {count} tools. These six do most of the work. <a href={to("mcp/")}>See all of them</a></p>
+    </div>
+    <Tools />
+  </section>
 
   <section class="agents on-dark" id="agents">
     <Fold fold={4} />
@@ -91,6 +101,11 @@ const facts: [string, string][] = [
   .acts { display: flex; flex-wrap: wrap; gap: 12px; }
   .fine { font-size: 15px; color: var(--muted); }
 
+  .mcp { padding: clamp(80px, 11vw, 170px) var(--gut) 0; }
+  .head { display: grid; grid-template-columns: 1.5fr 1fr; align-items: end; gap: 20px clamp(30px, 5vw, 84px); margin-bottom: clamp(26px, 3.4vw, 50px); }
+  .head h2 { font-size: clamp(40px, 6vw, 88px); }
+  .head p { font-size: 18px; color: var(--muted); }
+
   .agents { position: relative; overflow: hidden; margin-top: clamp(80px, 11vw, 170px); background: var(--navy); color: #fff; }
   .in { position: relative; display: grid; grid-template-columns: 1.15fr 1fr; gap: clamp(30px, 5vw, 84px); padding: clamp(60px, 8vw, 124px) var(--gut); }
   .agents h2 { font-size: clamp(40px, 6vw, 88px); }
@@ -121,7 +136,7 @@ const facts: [string, string][] = [
   .get li.yours a { background-color: var(--mark); }
 
   @media (max-width: 900px) {
-    .lead, .in, .get, dl { grid-template-columns: minmax(0, 1fr); }
+    .lead, .head, .in, .get, dl { grid-template-columns: minmax(0, 1fr); }
     .agents ul { grid-column: auto; }
   }
 </style>
