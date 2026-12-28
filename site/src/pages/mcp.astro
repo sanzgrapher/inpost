@@ -100,7 +100,10 @@ const said: [string, string][] = [
   h3 { font-size: 30px; }
   dl { margin: 0; border-top: 1px solid var(--line); }
   dl div { display: grid; grid-template-columns: 26ch 1fr; gap: 4px 24px; padding: 14px 0; border-bottom: 1px solid var(--line); transition: background 0.15s; }
-  dl div:hover { background: var(--paper-2); }
+  @media (min-width: 901px) {
+    dl div { padding-inline: 16px; }
+    dl div:hover { background: var(--paper-2); }
+  }
   dt code { font-weight: 500; font-size: 16px; }
   dd { margin: 0; }
   dd span { display: block; font-size: 15px; color: var(--muted); }
