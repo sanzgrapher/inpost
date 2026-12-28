@@ -2,7 +2,7 @@
 
 **Purpose:** Living log so any new chat stays on track. Agents **read this first**, then **append** after each user request they work on.
 
-**Last updated:** 2026-12-28 (interface revamp merged, #26)
+**Last updated:** 2026-12-28 (title bar per desktop)
 
 ---
 
@@ -76,6 +76,20 @@ Not filed: Timeline / Debug tabs, OAuth 1 / JWT, roles and presence (after sync,
 ---
 
 ## Trace log (newest first)
+
+### 2026-12-28 — Slim side rail
+**User asked:** The side rail's names take too much space; show them only while it is in use.
+**Did:** Icons only, 80px to 44px wide. It opens over the sidebar on hover or keyboard focus to show the names; nothing else moves. After a pick it closes until the pointer leaves, so it doesn't cover the next click.
+
+### 2026-12-28 — Compact windows
+**User asked:** Collapse the sidebar when the window is too narrow.
+**Did:** Up to 900px wide the sidebar is hidden and a rail button opens it over the page (`listOpen`); picking an item, the same button, Escape or a click on the page closes it. Minimum window size is now 560×400: at 800 a tiling desktop gave less and the right edge was cut off. The active tab no longer hides under the add button.
+
+### 2026-12-28 — Title bar per desktop
+**User asked:** Two title bars on Hyprland; make the window right on other Linux desktops, Windows and macOS from code.
+**Did:** `src-tauri/src/titlebar.rs`. The second bar comes from Hyprland's hyprbars plugin (Omarchy turns it on for floating windows), which ignores `decorations: false`; Inpost now adds a runtime window rule for its own class at start and on focus. Buttons that a tiling desktop ignores are hidden (`window_buttons`), and Maximize goes through `hyprctl` on Hyprland. macOS uses its own traffic lights over our bar (`tauri.macos.conf.json`; it replaces the whole `windows` entry, so keep sizes in step with `tauri.conf.json`).
+**Checked:** real window on Hyprland (one bar, Maximize and back, Close); layouts for macOS, Windows and Sway in Chrome with a mocked backend. Not checked: a real Mac, Windows, GNOME or KDE; the rule after a Hyprland config reload. Double-clicking the bar does not maximize on Hyprland.
+**Needs next:** Look at the macOS and Windows windows when the next release is built.
 
 ### 2026-12-28 — Agent prompt on the empty screen
 **User asked:** With no request open, offer a prompt that has the agent make the requests, instead of the manual way.

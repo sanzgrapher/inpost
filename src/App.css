@@ -124,6 +124,11 @@
   z-index: 40;
 }
 
+/* Room for the macOS traffic lights. */
+.titlebar.native {
+  padding: 0 12px 0 80px;
+}
+
 .titlebar-left,
 .titlebar-right {
   display: flex;
@@ -454,7 +459,7 @@
 /* Rail and sidebar */
 .shell {
   display: grid;
-  grid-template-columns: 80px var(--sidebar-w, 260px) 0 minmax(0, 1fr);
+  grid-template-columns: 44px var(--sidebar-w, 260px) 0 minmax(0, 1fr);
   min-height: 0;
 }
 
@@ -463,20 +468,33 @@
   flex-direction: column;
   gap: 2px;
   padding: 6px 4px;
+  overflow: hidden;
   background: var(--chrome);
   border-right: 1px solid var(--border);
+  position: relative;
+  z-index: 30;
+  width: 44px;
+  transition: width 0.12s ease-out;
+}
+
+/* Opens over the sidebar while in use. The delay ignores a pointer passing by. */
+.rail:not(.picked):hover,
+.rail:not(.picked):has(:focus-visible) {
+  width: 148px;
+  transition-delay: 0.15s;
 }
 
 .rail button {
-  display: grid;
-  justify-items: center;
-  gap: 3px;
-  padding: 8px 0 6px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 36px;
+  padding: 0 9px;
+  white-space: nowrap;
   border: none;
   border-radius: var(--r);
   background: transparent;
   color: var(--muted);
-  font-size: var(--fs-xs);
 }
 
 .rail button:hover {
@@ -487,7 +505,10 @@
 .rail button[aria-current] {
   background: var(--pressed);
   color: var(--text);
-  font-weight: 500;
+}
+
+.rail svg {
+  flex: none;
 }
 
 .rail-end {
@@ -819,6 +840,7 @@
   min-width: 0;
   overflow-x: auto;
   scrollbar-width: none;
+  scroll-padding-right: 36px; /* the sticky add button */
 }
 
 .opentabs-scroll::-webkit-scrollbar {
@@ -2788,6 +2810,51 @@ body.sash-dragging .sidebar {
   .editor-split.dock-right .request-pane {
     border-right: none;
     border-bottom: 1px solid var(--border);
+  }
+}
+
+/* Compact windows: the sidebar opens over the page from the rail (see listOpen). */
+@media (max-width: 900px) {
+  .shell {
+    grid-template-columns: 44px minmax(0, 1fr);
+    position: relative;
+  }
+
+  .shell > .sash {
+    display: none;
+  }
+
+  .sidebar {
+    display: none;
+    position: absolute;
+    inset: 0 auto 0 44px;
+    z-index: 20;
+    width: min(var(--sidebar-w, 260px), 100% - 84px);
+    box-shadow: var(--shadow);
+  }
+
+  .list-open .sidebar {
+    display: flex;
+  }
+
+  .titlebar {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .ws-picker {
+    max-width: 150px;
+  }
+
+  .env-picker {
+    width: 110px;
+  }
+
+  .settings-view {
+    grid-template-columns: 160px minmax(0, 1fr);
+  }
+
+  .settings-panel {
+    padding: 20px 20px 40px;
   }
 }
 
