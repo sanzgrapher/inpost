@@ -35,3 +35,6 @@ src-tauri/target
 # makepkg output
 packaging/arch/*
 !packaging/arch/PKGBUILD
+
+# Website build cache
+site/.astro

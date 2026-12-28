@@ -77,6 +77,12 @@ Not filed: Timeline / Debug tabs, OAuth 1 / JWT, roles and presence (after sync,
 
 ## Trace log (newest first)
 
+### 2026-12-28 — Website (`site/`)
+**User asked:** An animated, professional Astro website on GitHub Pages using real screenshots and parts of the app, with no generic AI look; then docs with abstract pictures made from screenshots.
+**Did:** `site/` (Astro, no UI framework, hand-written motion that respects reduced motion) at https://sanzgrapher.github.io/inpost/. `.github/workflows/site.yml` publishes it on a push to `main` that touches the site or the version. Pictures are real 0.1.6 screens with demo data; `Board`, `Cut` and `Note` compose cut-outs on folded paper. Docs are `site/src/content/docs/*.mdx`. Version, logos and the setup prompt: version and logos are read from the app; `setupPrompt` in `site/src/site.ts` is a copy, keep it in step with `src/AgentConnect.tsx`.
+**Checked:** every section and interaction in Chrome at phone, tablet and desktop width, and with reduced motion. Not checked: Safari, Firefox.
+**Needs next:** Docs pages. README images still show the old look.
+
 ### 2026-12-28 — Release v0.1.6
 **User asked:** File agent access limits and hidden secrets as an issue for later; release what is on `main`.
 **Did:** Filed [#28](https://github.com/sanzgrapher/inpost/issues/28): read only / read and send / full access, secret values, private file permissions. Bumped to 0.1.6, released (all four builds passed), updated the Arch package.

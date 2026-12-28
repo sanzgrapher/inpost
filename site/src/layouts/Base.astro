@@ -1,0 +1,53 @@
+---
+import "@fontsource/ibm-plex-sans-condensed/latin-600.css";
+import "@fontsource/ibm-plex-sans/latin-400.css";
+import "@fontsource/ibm-plex-sans/latin-500.css";
+import "@fontsource/ibm-plex-sans/latin-600.css";
+import "@fontsource/ibm-plex-mono/latin-400.css";
+import "@fontsource/ibm-plex-mono/latin-500.css";
+import "../styles/base.css";
+import { Image } from "astro:assets";
+import logo from "../assets/logo.webp";
+import { repo, to } from "../site";
+
+interface Props { title: string; description: string; docs?: boolean }
+const { title, description, docs = false } = Astro.props;
+const url = new URL(Astro.url.pathname, Astro.site);
+const social = new URL(to("social.jpg"), Astro.site);
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={url} />
+    <link rel="icon" type="image/png" href={to("favicon.png")} />
+    <meta name="theme-color" content="#f3f3f0" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={url} />
+    <meta property="og:image" content={social} />
+    <meta name="twitter:card" content="summary_large_image" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="top">
+      <a class="brand" href={to()}><Image src={logo} alt="" width={68} loading="eager" />Inpost</a>
+      <nav aria-label="Main">
+        <a href={to("docs/")} aria-current={docs ? "true" : undefined}>Docs</a>
+        <a href={repo}>GitHub</a>
+        <a href={to("#download")}>Download</a>
+      </nav>
+    </header>
+    <main id="main"><slot /></main>
+    <footer class="foot">
+      <p>Inpost is free, open source and MIT licensed.</p>
+      <a href={to("docs/")}>Docs</a>
+      <a href={`${repo}/issues`}>Report a problem</a>
+      <a href={`${repo}/releases`}>Release notes</a>
+    </footer>
+  </body>
+</html>

@@ -1,0 +1,171 @@
+---
+import { Image } from "astro:assets";
+import Fold from "./Fold.astro";
+import f1 from "../assets/app/story-1.webp";
+import f2 from "../assets/app/story-2.webp";
+import f3 from "../assets/app/story-3.webp";
+import f4 from "../assets/app/story-4.webp";
+import f5 from "../assets/app/story-5.webp";
+const frames = [f1, f2, f3, f4, f5];
+const alts = [
+  "Inpost with the Orders API collection open",
+  "A new request, Create order, has appeared in the Orders folder",
+  "Create order is open, with its address and JSON body filled in",
+  "The response beside the request: 201 Created in 48 ms",
+  "The Tests tab: three checks, all passing",
+];
+const steps = ["You ask for it", "Your agent writes it", "You look it over", "You send it", "Your agent tests it"];
+const ask = "Add a Create order request to my Orders API, and check that it returns 201.";
+---
+<section class="stage on-dark" data-story data-step="1" aria-label="How you and an agent share one request">
+  <Fold fold={1} />
+  <div class="flap" aria-hidden="true"></div>
+  <div class="scene">
+    <div class="win">
+      {frames.map((f, i) => <Image class:list={["frame", { on: i === 0 }]} src={f} alt={alts[i]} widths={[700, 1100, 1600, 2400]} sizes="(max-width: 1100px) 100vw, 1060px" loading={i ? "lazy" : "eager"} fetchpriority={i ? "auto" : "high"} />)}
+      <span class="ring" aria-hidden="true"></span>
+      <svg class="cursor" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2.5v17l4.6-4.3 2.9 6.6 3-1.3-2.9-6.5h6.3z" fill="#14161a" stroke="#fff" stroke-width="1.6" stroke-linejoin="round" /></svg>
+    </div>
+    <div class="agent">
+      <h2>Your agent</h2>
+      <p class="ask" data-ask={ask}>{ask}</p>
+      <ul>
+        <li data-from="2"><code>create_request</code><span>Create order</span></li>
+        <li data-from="5"><code>run_request</code><span>201 Created, 3 of 3 checks pass</span></li>
+      </ul>
+    </div>
+  </div>
+  <div class="bar">
+    <ol>
+      {steps.map((s, i) => <li><button type="button" data-go={i + 1} aria-current={i === 0 ? "step" : undefined}>{s}</button></li>)}
+    </ol>
+    <button type="button" class="play" data-play>Pause</button>
+  </div>
+</section>
+
+<style>
+  .stage { position: relative; overflow: clip; background: var(--blue); color: #fff; padding: clamp(28px, 5vw, 76px) var(--gut) 26px; }
+  /* The corner of the sheet, folded over. It opens as you scroll. */
+  .flap { position: absolute; right: 0; top: 0; width: min(38vw, 560px); aspect-ratio: 1.45; background: linear-gradient(215deg, #8dbbff, #4b8cf0 62%, #2f6fdb); clip-path: polygon(0 0, 100% 100%, 0 100%); transform-origin: 50% 50%; transform: rotate3d(1.45, 1, 0, calc(var(--open, 0) * 1deg)); animation: unfold 1.1s 0.15s var(--out) backwards; }
+  @keyframes unfold { from { transform: rotate3d(1.45, 1, 0, 180deg); } }
+  .stage::after { content: ""; position: absolute; right: 0; top: 0; width: min(38vw, 560px); aspect-ratio: 1.45; background: var(--paper); clip-path: polygon(0 0, 100% 0, 100% 100%); }
+  .scene { position: relative; z-index: 1; max-width: 1240px; margin: 0 auto; container-type: inline-size; perspective: 1800px; }
+  .win { position: relative; width: 86%; margin-left: auto; aspect-ratio: 1200 / 750; border-radius: 8px; overflow: hidden; background: #fff; box-shadow: 0 2px 6px rgb(5 12 30 / 0.25), 0 40px 80px -24px rgb(5 12 30 / 0.65); animation: arrive 1s var(--out) backwards; }
+  @keyframes arrive { from { transform: translateY(70px) rotateX(14deg); opacity: 0; } }
+  .frame { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 0.28s; }
+  .frame.on { opacity: 1; }
+  .ring { position: absolute; left: 7.1%; top: 29.9%; width: 17.6%; height: 4%; border: 2px solid var(--blue); border-radius: 5px; background: color-mix(in srgb, var(--mark) 45%, transparent); mix-blend-mode: multiply; opacity: 0; scale: 1.25; transition: opacity 0.3s, scale 0.55s var(--out); }
+  [data-step="2"] .ring { opacity: 1; scale: 1; }
+  .cursor { position: absolute; width: clamp(16px, 2.2cqw, 28px); left: 62%; top: 72%; opacity: 0; transition: left 0.95s cubic-bezier(0.5, 0, 0.2, 1), top 0.95s cubic-bezier(0.5, 0, 0.2, 1), opacity 0.3s; filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.3)); }
+  [data-step="3"] .cursor { opacity: 1; left: 17%; top: 31.6%; }
+  [data-step="4"] .cursor { opacity: 1; left: 88.5%; top: 17.4%; }
+  .cursor.down { scale: 0.8; }
+  .agent { position: absolute; left: 0; bottom: 6%; width: 31%; min-height: 41%; padding: clamp(14px, 1.7cqw, 22px); border-radius: 8px; background: var(--navy); box-shadow: 0 30px 60px -18px rgb(5 12 30 / 0.7); animation: arrive 1s 0.18s var(--out) backwards; }
+  .agent h2 { font: 600 15px/1 var(--sans); letter-spacing: 0; color: #a9bfe8; }
+  .ask { margin-top: 12px; font-size: clamp(13.5px, 1.35cqw, 17px); line-height: 1.45; min-height: 5.8em; }
+  .ask.typing::after { content: ""; display: inline-block; width: 0.5em; height: 1.05em; margin-left: 2px; vertical-align: -0.18em; background: var(--mark); }
+  .agent ul { list-style: none; margin: 12px 0 0; padding: 0; font-size: 14px; }
+  .agent li { display: grid; gap: 2px; padding: 9px 0 0; margin-top: 9px; border-top: 1px solid rgb(255 255 255 / 0.18); opacity: 0; translate: 0 8px; transition: opacity 0.35s, translate 0.45s var(--out); }
+  .agent li.on { opacity: 1; translate: 0; }
+  .agent code { color: var(--mark); }
+  .agent span { color: #d5e0f7; }
+  .bar { position: relative; z-index: 1; display: flex; align-items: stretch; gap: 20px; max-width: 1240px; margin: 30px auto 0; }
+  ol { display: grid; grid-template-columns: repeat(5, 1fr); flex: 1; gap: 14px; list-style: none; margin: 0; padding: 0; }
+  ol button { position: relative; width: 100%; height: 100%; padding: 14px 0 12px; border: 0; background: none; text-align: left; font-weight: 500; font-size: 16px; line-height: 1.25; color: #d3e2ff; transition: color 0.2s; }
+  ol button::before, ol button::after { content: ""; position: absolute; left: 0; top: 0; width: 100%; height: 3px; background: rgb(255 255 255 / 0.32); }
+  ol button::after { background: var(--mark); scale: 0 1; transform-origin: left; }
+  ol button:hover { color: #fff; }
+  ol button[aria-current] { color: #fff; }
+  ol button[aria-current]::after { scale: 1 1; }
+  .playing ol button[aria-current]::after { animation: fill var(--dur, 4s) linear; }
+  @keyframes fill { from { scale: 0 1; } }
+  .play { flex: none; align-self: center; min-width: 78px; min-height: 40px; border: 1px solid rgb(255 255 255 / 0.55); border-radius: 5px; background: none; font-size: 15px; }
+  .play:hover { background: #fff; color: var(--blue); }
+
+  @media (max-width: 980px) {
+    .win { width: 100%; }
+    .agent { position: relative; bottom: auto; width: auto; min-height: 0; margin: -34px 5% 0; }
+    .ask { min-height: 3em; font-size: 16px; }
+    .agent ul { min-height: 122px; }
+  }
+  @media (max-width: 620px) {
+    .stage { padding-inline: 14px; }
+    .win { aspect-ratio: 1 / 0.98; }
+    /* On a phone, look closer: the window is wider than the screen and pans to what matters. */
+    .win { container-type: size; }
+    .frame { width: 175%; height: auto; max-width: none; inset: 0 auto auto 0; translate: var(--pan, 0) 0; transition: opacity 0.28s, translate 0.9s var(--out); }
+    .ring { left: 12.4%; top: calc(29.9% * 1.12); width: 30.8%; height: 4.6%; }
+    .cursor { display: none; }
+    [data-step="4"] .frame { --pan: -42.8%; }
+    [data-step="3"] .frame { --pan: -22%; }
+    [data-step="5"] .frame { --pan: -36%; }
+    .agent { margin: -26px 0 0; }
+    .ask { min-height: 4.4em; }
+    .bar { flex-wrap: wrap; margin-top: 20px; }
+    ol { flex: 1 1 100%; gap: 8px; }
+    ol button { font-size: 0; min-height: 34px; }
+    ol button[aria-current] { overflow: visible; font-size: 15px; white-space: nowrap; }
+    ol li:nth-child(4) [aria-current], ol li:nth-child(5) [aria-current] { direction: rtl; }
+    .play { margin-left: auto; }
+  }
+</style>
+
+<script>
+  const root = document.querySelector<HTMLElement>("[data-story]")!;
+  const frames = [...root.querySelectorAll(".frame")];
+  const cursor = root.querySelector(".cursor")!;
+  const ask = root.querySelector<HTMLElement>(".ask")!;
+  const text = ask.dataset.ask!;
+  const lines = [...root.querySelectorAll<HTMLElement>("[data-from]")];
+  const go = [...root.querySelectorAll<HTMLButtonElement>("[data-go]")];
+  const play = root.querySelector<HTMLButtonElement>("[data-play]")!;
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const length = [5200, 3600, 4200, 4600, 5200];
+  let step = 1, playing = !still, seen = false, timers: number[] = [];
+  const later = (f: () => void, ms: number) => timers.push(window.setTimeout(f, still ? 0 : ms));
+  const frame = (n: number) => frames.forEach((f, i) => f.classList.toggle("on", i === n - 1));
+
+  function show(n: number) {
+    timers.forEach(clearTimeout); timers = [];
+    step = n;
+    root.dataset.step = String(n);
+    root.style.setProperty("--dur", `${length[n - 1]}ms`);
+    go.forEach((b, i) => (i === n - 1 ? b.setAttribute("aria-current", "step") : b.removeAttribute("aria-current")));
+    lines.forEach((l) => l.classList.toggle("on", Number(l.dataset.from) < n));
+    cursor.classList.remove("down");
+    ask.classList.remove("typing");
+    ask.textContent = text;
+    if (n === 1) {
+      frame(1);
+      if (!still) {
+        ask.classList.add("typing");
+        // Keep the full text for screen readers; only the visible part grows.
+        for (let i = 0; i <= text.length; i++) later(() => { ask.textContent = text.slice(0, i); }, 500 + i * 42);
+        later(() => ask.classList.remove("typing"), 900 + text.length * 42);
+      }
+    } else if (n === 2) {
+      frame(1); later(() => lines[0].classList.add("on"), 350); later(() => frame(2), 800);
+    } else if (n === 3 || n === 4) {
+      frame(n - 1);
+      later(() => cursor.classList.add("down"), 1050);
+      later(() => { cursor.classList.remove("down"); frame(n); }, 1230);
+    } else {
+      frame(5); later(() => lines[1].classList.add("on"), 500);
+    }
+    if (playing) later(() => show(n % 5 + 1), length[n - 1]);
+  }
+  function setPlaying(on: boolean) {
+    playing = on;
+    root.classList.toggle("playing", on);
+    play.textContent = on ? "Pause" : "Play";
+  }
+  setPlaying(playing);
+  go.forEach((b) => b.addEventListener("click", () => { setPlaying(false); show(Number(b.dataset.go)); }));
+  play.addEventListener("click", () => { setPlaying(!playing); show(step); });
+  new IntersectionObserver(([e]) => {
+    if (e.isIntersecting && !seen) { seen = true; show(still ? 4 : step); }
+    else if (!e.isIntersecting && seen) { seen = false; timers.forEach(clearTimeout); }
+  }, { threshold: 0.25 }).observe(root);
+
+  if (!still) addEventListener("scroll", () => root.style.setProperty("--open", String(Math.min(scrollY / 9, 70))), { passive: true });
+</script>

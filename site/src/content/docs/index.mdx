@@ -1,0 +1,24 @@
+---
+title: What Inpost is
+description: A desktop app for sending HTTP requests and checking the answers. You and your AI agent use the same copy of it.
+group: Start
+order: 1
+---
+import Board from "../../components/Board.astro";
+import Cut from "../../components/Cut.astro";
+import Note from "../../components/Note.astro";
+import app from "../../assets/app/story-4.webp";
+
+<Board label="Where things are in the Inpost window" tone="blue" fold={1}>
+  <Cut src={app} crop={[90, 100, 520, 760]} x={6} y={12} w={27} alt="The list of collections, folders and requests" />
+  <Cut src={app} crop={[620, 232, 1780, 104]} x={37} y={12} w={58} alt="The address bar with the Send button" />
+  <Cut src={app} crop={[622, 344, 892, 700]} x={37} y={25} w={28} alt="What you send" />
+  <Cut src={app} crop={[1522, 344, 878, 689]} x={67} y={25} w={28} alt="What comes back" />
+  <Note x={6} y={89} n={1}>Your requests</Note>
+  <Note x={37} y={76} n={2}>What you send</Note>
+  <Note x={67} y={76} n={3}>What comes back</Note>
+</Board>
+
+1. **Your requests** are kept in collections and folders.
+2. **What you send** is the address, headers and body of one request.
+3. **What comes back** is shown beside it, with the status, time and size.

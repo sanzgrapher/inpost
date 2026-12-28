@@ -1,0 +1,11 @@
+---
+/** A short label on a board, optionally numbered to match steps in the text. */
+interface Props { x: number; y: number; n?: number }
+const { x, y, n } = Astro.props;
+---
+<p class="note" style={`left:${x}%;top:${y}%`}>{n && <b>{n}</b>}<slot /></p>
+<style>
+  .note { position: absolute; display: flex; align-items: center; gap: 0.8cqw; margin: 0; font: 600 max(12px, 1.9cqw) / 1.25 var(--sans); }
+  b { display: grid; place-items: center; width: 1.8em; height: 1.8em; flex: none; border-radius: 50%; background: var(--mark); color: var(--ink); font-size: 0.95em; }
+  :global(.board.mark) b { background: var(--ink); color: #fff; }
+</style>

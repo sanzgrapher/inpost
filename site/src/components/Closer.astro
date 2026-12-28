@@ -1,0 +1,74 @@
+---
+/** The camera moves over one real screenshot while the text scrolls. x, y = the point to centre (0..1). */
+import { Image } from "astro:assets";
+import Fold from "./Fold.astro";
+import open from "../assets/app/story-3.webp";
+import sent from "../assets/app/story-4.webp";
+import tests from "../assets/app/story-5.webp";
+import scripts from "../assets/app/story-6.webp";
+const shots = [open, sent, tests, scripts];
+const parts = [
+  { shot: 0, x: 0.505, y: 0.24, z: 2.0, title: "Write the address once", text: "Put {{baseUrl}} in place of the server. The line at the bottom of the window always shows where the request will really go." },
+  { shot: 0, x: 0.44, y: 0.43, z: 2.1, title: "Fill in what it needs", text: "JSON, text, forms and file uploads. Auth can be set on a folder and every request in it follows along." },
+  { shot: 1, x: 0.81, y: 0.5, z: 2.0, title: "Read the answer beside it", text: "Status, time and size at a glance. Type a path such as $.items[0].price to pull one value out of a long response." },
+  { shot: 2, x: 0.44, y: 0.42, z: 2.0, title: "Say what should be true", text: "List what you expect: a status, a time limit, any field. The checks run after every send, and there is no code to write." },
+  { shot: 3, x: 0.45, y: 0.4, z: 2.1, title: "Script the odd cases", text: "When a request has to be signed or a value worked out, add a few lines of JavaScript. Common pm.* calls from Postman work too." },
+];
+---
+<section class="closer" data-closer>
+  <h2>One request, up close</h2>
+  <div class="split">
+    <div class="view" aria-hidden="true">
+      <Fold fold={2} />
+      {shots.map((s, i) => <div class:list={["cam", { on: i === 0 }]}><Image src={s} alt="" widths={[1200, 2400]} sizes="(max-width: 900px) 200vw, 1500px" /></div>)}
+    </div>
+    <div class="parts">
+      {parts.map((p, i) => (
+        <article data-shot={p.shot} data-x={p.x} data-y={p.y} data-z={p.z} class:list={{ on: i === 0 }}>
+          <h3>{p.title}</h3>
+          <p>{p.text.split(/(\{\{\w+\}\}|\$\.\S+|pm\.\*)/).map((t, j) => (j % 2 ? <code>{t}</code> : t))}</p>
+        </article>
+      ))}
+    </div>
+  </div>
+</section>
+<style>
+  .closer { padding: clamp(80px, 11vw, 170px) var(--gut) 0; }
+  h2 { font-size: clamp(40px, 6vw, 88px); }
+  .split { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(280px, 1fr); gap: clamp(28px, 5vw, 84px); margin-top: clamp(28px, 4vw, 60px); }
+  .view { position: sticky; top: 7vh; height: 86vh; max-height: 820px; overflow: hidden; border-radius: 6px; background: var(--navy-2); container-type: size; --x: 0.505; --y: 0.24; --z: 2; }
+  .cam { position: absolute; left: 0; top: 0; width: 100cqw; aspect-ratio: 1200 / 750; transform-origin: 0 0; transform: translate(calc(50cqw - var(--x) * var(--z) * 100cqw), calc(50cqh - var(--y) * var(--z) * 62.5cqw)) scale(var(--z)); transition: transform 1.05s var(--out), opacity 0.35s; opacity: 0; will-change: transform; }
+  .cam.on { opacity: 1; }
+  .cam img { width: 100%; border-radius: 4px; box-shadow: 0 10px 30px rgb(5 12 30 / 0.5); }
+  article { display: flex; flex-direction: column; justify-content: center; min-height: 74vh; opacity: 0.32; transition: opacity 0.4s; }
+  article.on { opacity: 1; }
+  h3 { font-size: clamp(28px, 2.7vw, 40px); }
+  article p { margin-top: 14px; font-size: 18px; color: var(--muted); max-width: 38ch; }
+  article code { color: var(--blue); white-space: nowrap; }
+  @media (max-width: 900px) {
+    .split { display: block; }
+    .view { top: 0; height: 46svh; margin-inline: calc(var(--gut) * -1); border-radius: 0; z-index: 1; }
+    article { min-height: 52svh; justify-content: flex-start; padding-top: 34px; }
+  }
+  @media (prefers-reduced-motion: reduce) { article { opacity: 1; } }
+</style>
+<script>
+  const root = document.querySelector<HTMLElement>("[data-closer]")!;
+  const view = root.querySelector<HTMLElement>(".view")!;
+  const cams = [...root.querySelectorAll(".cam")];
+  const parts = [...root.querySelectorAll<HTMLElement>("article")];
+  const narrow = matchMedia("(max-width: 900px)");
+  let seen: IntersectionObserver;
+  const pick = (a: HTMLElement) => {
+    parts.forEach((p) => p.classList.toggle("on", p === a));
+    cams.forEach((c, i) => c.classList.toggle("on", i === Number(a.dataset.shot)));
+    for (const k of ["x", "y", "z"]) view.style.setProperty(`--${k}`, k === "z" && narrow.matches ? "2.3" : a.dataset[k]!);
+  };
+  const watch = () => {
+    seen?.disconnect();
+    // One thin line across the screen decides which part is being read.
+    seen = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && pick(e.target as HTMLElement)), { rootMargin: narrow.matches ? "-62% 0px -37% 0px" : "-50% 0px -49% 0px" });
+    parts.forEach((p) => seen.observe(p));
+  };
+  narrow.addEventListener("change", watch); watch();
+</script>

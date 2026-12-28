@@ -1,0 +1,26 @@
+---
+/**
+ * A picture made of real pieces of the app on folded paper. Put <Cut> and <Note> inside.
+ * Everything inside is placed in percent of the board, so it scales like one image.
+ */
+import Fold from "./Fold.astro";
+interface Props { tone?: "blue" | "navy" | "mark" | "paper" | "green"; fold?: 1 | 2 | 3 | 4; ratio?: string; caption?: string; label: string }
+const { tone = "blue", fold = 1, ratio = "16 / 9", caption, label } = Astro.props;
+---
+<figure class="board-wrap">
+  <div class:list={["board", tone]} style={`aspect-ratio: ${ratio}`} role="group" aria-label={label}>
+    <Fold fold={fold} />
+    <slot />
+  </div>
+  {caption && <figcaption>{caption}</figcaption>}
+</figure>
+<style>
+  .board-wrap { margin: 0; }
+  .board { position: relative; overflow: hidden; border-radius: 6px; container-type: inline-size; color: #fff; }
+  .blue { background: var(--blue); }
+  .navy { background: var(--navy-2); }
+  .green { background: #1c6b4c; }
+  .mark { background: var(--mark); color: var(--ink); }
+  .paper { background: #d9d9d3; color: var(--ink); }
+  figcaption { margin-top: 10px; font-size: 15px; color: var(--muted); }
+</style>

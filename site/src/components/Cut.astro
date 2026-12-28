@@ -1,0 +1,19 @@
+---
+/**
+ * One piece cut from a screenshot. `crop` is [x, y, width, height] in the screenshot's own pixels
+ * (they are saved at 2x). `x`, `y` and `w` are percent of the board; `y` is percent of its height.
+ */
+import { Image } from "astro:assets";
+import type { ImageMetadata } from "astro";
+interface Props { src: ImageMetadata; crop?: [number, number, number, number]; x: number; y: number; w: number; alt: string; flat?: boolean; class?: string }
+const { src, crop = [0, 0, src.width, src.height], x, y, w, alt, flat = false, class: cls } = Astro.props;
+const [cx, cy, cw, ch] = crop;
+---
+<div class:list={["cut", { flat }, cls]} style={`left:${x}%;top:${y}%;width:${w}%;aspect-ratio:${cw}/${ch}`}>
+  <Image src={src} alt={alt} style={`width:${(src.width / cw) * 100}%;left:${(-cx / cw) * 100}%;top:${(-cy / ch) * 100}%`} />
+</div>
+<style>
+  .cut { position: absolute; overflow: hidden; border-radius: 0.7cqw; background: #fff; box-shadow: 0 0.2cqw 0.4cqw rgb(5 12 30 / 0.2), 0 2.4cqw 5cqw -1cqw rgb(5 12 30 / 0.45); }
+  .cut.flat { box-shadow: none; }
+  .cut img { position: absolute; max-width: none; height: auto; }
+</style>
