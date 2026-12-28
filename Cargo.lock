@@ -1950,7 +1950,7 @@ dependencies = [
 
 [[package]]
 name = "inpost"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "base64 0.22.1",
  "dirs 6.0.0",
@@ -1971,7 +1971,7 @@ dependencies = [
 
 [[package]]
 name = "inpost-core"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "base64 0.22.1",
  "hmac",

@@ -2,7 +2,7 @@
 
 **Purpose:** Living log so any new chat stays on track. Agents **read this first**, then **append** after each user request they work on.
 
-**Last updated:** 2026-12-28 (title bar per desktop)
+**Last updated:** 2026-12-28 (v0.1.6)
 
 ---
 
@@ -11,9 +11,9 @@
 |---|---|
 | **Phase** | Phase 0 ✅ · Phase 1 MCP ✅ · Phase 2 ✅ · Local workspaces ✅ · Settings tab ✅ · Release pipeline ✅ |
 | **Next up** | Phase 3 sync-engine spike (PowerSync vs ElectricSQL) |
-| **UI revamp** | Merged (#26), not released. Colors, type and spacing live in `src/theme.css`; shared controls in `src/ui.tsx` |
+| **UI revamp** | Released in v0.1.6. Colors, type and spacing live in `src/theme.css`; shared controls in `src/ui.tsx` |
 | **Auto-update** | **A (notify-only)** ✅ — GitHub latest release check + toast / Settings Download. Full in-app install (B) still backlog |
-| **Release** | **v0.1.5** (keep running in the tray, one running copy, clearer MCP error) |
+| **Release** | **v0.1.6** (new interface with dark theme, request scripts, agent setup prompts) |
 | **OpenAPI MCP** | `import_openapi` / `export_openapi`: `summary` = request name; `tags` = folders (3.2 `parent` when nested) |
 | **PokéAPI ws** | Docs + env-wired requests filled via MCP (Prod active) |
 | **App** | Tauri 2 + React + SQLite · `com.inpost.desktop` · MIT |
@@ -34,9 +34,9 @@
 
 ## Backlog (not done yet)
 
-Open work lives in [GitHub issues](https://github.com/sanzgrapher/inpost/issues), #6–#23, roughly in priority order. Add new items there, not here.
+Open work lives in [GitHub issues](https://github.com/sanzgrapher/inpost/issues), #7–#23 and #28, roughly in priority order. Add new items there, not here.
 
-[#24](https://github.com/sanzgrapher/inpost/issues/24) request scripts: merged, not released. Not included: folder/collection scripts, `sendRequest`.
+[#24](https://github.com/sanzgrapher/inpost/issues/24) request scripts: released in v0.1.6. Not included: folder/collection scripts, `sendRequest`.
 
 Not filed: Timeline / Debug tabs, OAuth 1 / JWT, roles and presence (after sync, #23).
 
@@ -76,6 +76,11 @@ Not filed: Timeline / Debug tabs, OAuth 1 / JWT, roles and presence (after sync,
 ---
 
 ## Trace log (newest first)
+
+### 2026-12-28 — Release v0.1.6
+**User asked:** File agent access limits and hidden secrets as an issue for later; release what is on `main`.
+**Did:** Filed [#28](https://github.com/sanzgrapher/inpost/issues/28): read only / read and send / full access, secret values, private file permissions. Bumped to 0.1.6 and tagged it.
+**Needs next:** Update the Arch package and install it. Look at the macOS and Windows windows. README images still show the old look.
 
 ### 2026-12-28 — Slim side rail
 **User asked:** The side rail's names take too much space; show them only while it is in use.
