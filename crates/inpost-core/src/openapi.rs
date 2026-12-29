@@ -29,7 +29,7 @@ use regex::Regex;
 use serde_json::{json, Map, Value};
 
 use crate::httputil::{kv_rows, scalar_text, KvRow};
-use crate::openapi_validate::{path_shape, problems, shorten, template_names};
+use crate::openapi_validate::{is_harmless, path_shape, problems, shorten, template_names};
 
 /// One request, both ways: every field that goes out must come back in.
 #[derive(Debug, Clone, PartialEq)]
@@ -779,7 +779,7 @@ pub fn import_openapi(text: &str) -> Result<Imported, String> {
     };
 
     let mut notes: Vec<String> = Vec::new();
-    let invalid = shorten(problems(spec));
+    let (harmless, invalid): (Vec<String>, Vec<String>) = problems(spec).into_iter().partition(|p| is_harmless(p));
     let mut root_rows = Rows::default();
     let (auth_type, auth_json) = auth_from(spec, spec, &mut root_rows, &mut notes)
         .unwrap_or_else(|| ("none".into(), "{}".into()));
@@ -919,10 +919,18 @@ pub fn import_openapi(text: &str) -> Result<Imported, String> {
     if scripts > 0 {
         notes.push(format!("{scripts} of the requests have scripts that run when you send them"));
     }
+    let has_vars = |s: &str| decode_braces(s).contains("{{");
+    if paths.keys().any(|k| has_vars(k)) || root_server.is_some_and(|s| has_vars(s["url"].as_str().unwrap_or(""))) {
+        notes.push(
+            "The file has {{variables}} in its addresses, which is not standard OpenAPI. Inpost converted them, so there is nothing to fix".into(),
+        );
+    } else if !harmless.is_empty() {
+        notes.push("The file breaks a few OpenAPI rules that Inpost does not need, so there is nothing to fix".into());
+    }
     if !invalid.is_empty() {
         notes.push(format!(
-            "The file is not fully valid OpenAPI {version}. It was imported anyway; check these:\n- {}",
-            invalid.join("\n- ")
+            "Some parts of the file are not valid OpenAPI {version} and may be missing. Check these:\n- {}",
+            shorten(invalid).join("\n- ")
         ));
     }
     Ok(Imported {

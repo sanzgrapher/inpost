@@ -23,6 +23,23 @@ fn compile(schema: &str) -> Validator {
     jsonschema::validator_for(&schema).expect("bundled schema compiles")
 }
 
+/// Rules that Inpost does not need: import gives the same requests either way.
+/// Matches the texts written below and those of the schema.
+pub fn is_harmless(problem: &str) -> bool {
+    [
+        " is not declared as a path parameter",
+        "is used more than once",
+        "only the parameter names differ",
+        "which is not in its variables",
+        "\"responses\" is a required property",
+        "\"version\" is a required property",
+    ]
+    .iter()
+    .any(|t| problem.ends_with(t))
+        // A path key without the slash in front.
+        || problem.starts_with("/paths: Additional properties")
+}
+
 /// Everything that makes `doc` invalid; empty for a valid OpenAPI 3.0, 3.1 or 3.2 document.
 pub fn problems(doc: &Value) -> Vec<String> {
     let version = doc.get("openapi").and_then(Value::as_str).unwrap_or("");

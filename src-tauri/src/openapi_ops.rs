@@ -117,8 +117,9 @@ fn add_variables(
             (Some(have), Some(file)) if have.trim_end_matches('/') != file => notes.push(format!(
                 "{name} is already {have} in your environment, so requests go there. The file says {file}"
             )),
-            (Some(_), None) if sample => notes.push(format!(
-                "The file does not say where the API is. baseUrl is still the sample {SAMPLE_BASE_URL}; set it to your API"
+            // First, because requests go to the wrong place until this is done.
+            (Some(_), None) if sample => notes.insert(0, format!(
+                "Set baseUrl to the address of your API. The file does not have it, and baseUrl is still the sample {SAMPLE_BASE_URL}"
             )),
             (Some(_), _) => {}
             (None, Some(file)) => {

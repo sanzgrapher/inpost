@@ -520,10 +520,24 @@ fn invalid_files_are_imported_with_a_note() {
         (op(r##""parameters":[{"$ref":"#/components/parameters/Gone"}]"##), "Gone"),
         (op(r#""parameters":[{"$ref":"other.yaml"}]"#), "outside this file"),
         (op(r#""parameters":"wrong","requestBody":7,"tags":"x","servers":{}"#), "parameters"),
-        (doc(r#""paths":{"/x/{a}":{"get":{"operationId":"a"},"put":{"operationId":"a"}}}"#), "more"),
     ] {
         let i = cycle(&spec);
         assert!(i.notes.iter().any(|n| n.contains(note)), "{spec}\n{:?}", i.notes);
+    }
+}
+
+/// Problems that Inpost handles are one line, not a list the user has to read.
+#[test]
+fn handled_problems_are_not_listed() {
+    let no_responses = r#""get":{"operationId":"a"},"put":{"operationId":"a"}"#;
+    for (spec, note) in [
+        (doc(&format!(r#""paths":{{"/{{{{baseUrl}}}}/x/{{{{id}}}}":{{{no_responses}}}}}"#)), "{{variables}}"),
+        (doc(&format!(r#""servers":[{{"url":"{{{{baseUrl}}}}"}}],"paths":{{"/x/:id":{{{no_responses}}}}}"#)), "{{variables}}"),
+        (doc(&format!(r#""paths":{{"/x/{{a}}":{{{no_responses}}},"y":{{"get":{{}}}}}}"#)), "rules that Inpost does not need"),
+    ] {
+        let i = cycle(&spec);
+        assert_eq!(i.notes.len(), 1, "{:?}", i.notes);
+        assert!(i.notes[0].contains(note), "{:?}", i.notes);
     }
 }
 

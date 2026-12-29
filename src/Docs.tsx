@@ -1,6 +1,9 @@
 // Postman-style documentation: rendered Markdown article + toolbar editor.
 // Markdown is the storage format so descriptions stay valid OpenAPI CommonMark.
 import { useRef, useState, type ReactNode } from "react";
+import CodeMirror from "@uiw/react-codemirror";
+import { Prec } from "@codemirror/state";
+import { EditorView, keymap } from "@codemirror/view";
 import MarkdownIt from "markdown-it";
 import {
   Bold,
@@ -18,8 +21,10 @@ import {
   TextQuote,
 } from "lucide-react";
 import { openUrl } from "@tauri-apps/plugin-opener";
+import { themeExt } from "./CodeEditor";
 import { applyMdAction, type MdAction } from "./mdEdit";
-import { Button, IconButton, Segmented } from "./ui";
+import { markdownLive } from "./mdLive";
+import { Button, IconButton } from "./ui";
 
 // html:false — user/agent markdown never injects raw HTML into the webview.
 const md = new MarkdownIt({ html: false, linkify: true });
@@ -57,6 +62,39 @@ const TOOLBAR: { action: MdAction; tip: string; icon: ReactNode }[] = [
   { action: "link", tip: "Link", icon: <LinkIcon {...I} /> },
 ];
 
+/** Runs a toolbar action as one small edit, so undo takes back only that. */
+function runMdAction(view: EditorView, action: MdAction) {
+  const { from, to } = view.state.selection.main;
+  const old = view.state.doc.toString();
+  const next = applyMdAction(old, from, to, action);
+  let start = 0;
+  while (start < old.length && old[start] === next.text[start]) start++;
+  let end = 0;
+  const most = Math.min(old.length, next.text.length) - start;
+  while (end < most && old[old.length - 1 - end] === next.text[next.text.length - 1 - end]) end++;
+  view.dispatch({
+    changes: { from: start, to: old.length - end, insert: next.text.slice(start, next.text.length - end) },
+    selection: { anchor: next.selStart, head: next.selEnd },
+    scrollIntoView: true,
+  });
+  view.focus();
+}
+
+const mdKey = (key: string, action: MdAction) => ({
+  key,
+  run: (view: EditorView) => {
+    runMdAction(view, action);
+    return true;
+  },
+});
+
+const mdExtensions = [
+  Prec.highest(keymap.of([mdKey("Mod-b", "bold"), mdKey("Mod-i", "italic"), mdKey("Mod-k", "link")])),
+  markdownLive,
+  EditorView.lineWrapping,
+  EditorView.contentAttributes.of({ "aria-label": "Documentation, Markdown", spellcheck: "true" }),
+];
+
 export function MarkdownEditor({
   value,
   onChange,
@@ -68,80 +106,44 @@ export function MarkdownEditor({
   placeholder?: string;
   autoFocus?: boolean;
 }) {
-  const [mode, setMode] = useState<"write" | "preview">("write");
-  const taRef = useRef<HTMLTextAreaElement>(null);
-
-  function run(action: MdAction) {
-    const ta = taRef.current;
-    if (!ta) return;
-    const r = applyMdAction(ta.value, ta.selectionStart, ta.selectionEnd, action);
-    onChange(r.text);
-    requestAnimationFrame(() => {
-      ta.focus();
-      ta.setSelectionRange(r.selStart, r.selEnd);
-    });
-  }
-
+  const viewRef = useRef<EditorView | null>(null);
   return (
     <div className="md-editor">
       <div className="md-editor-bar">
-        <Segmented
-          label="Editor mode"
-          value={mode}
-          options={[
-            { id: "write", label: "Write" },
-            { id: "preview", label: "Preview" },
-          ]}
-          onChange={setMode}
-        />
-        {mode === "write" && (
-          <div className="md-editor-tools">
-            {TOOLBAR.map(({ action, tip, icon }) => (
-              <IconButton
-                key={action}
-                label={tip}
-                onMouseDown={(e) => e.preventDefault() /* keep selection */}
-                onClick={() => run(action)}
-              >
-                {icon}
-              </IconButton>
-            ))}
-          </div>
-        )}
-      </div>
-      {mode === "write" ? (
-        <textarea
-          ref={taRef}
-          className="md-editor-text"
-          value={value}
-          autoFocus={autoFocus}
-          onChange={(e) => onChange(e.target.value)}
-          placeholder={placeholder}
-          onKeyDown={(e) => {
-            const mod = e.ctrlKey || e.metaKey;
-            if (!mod) return;
-            const k = e.key.toLowerCase();
-            if (k === "b") {
-              e.preventDefault();
-              run("bold");
-            } else if (k === "i") {
-              e.preventDefault();
-              run("italic");
-            } else if (k === "k") {
-              e.preventDefault();
-              run("link");
-            }
-          }}
-        />
-      ) : (
-        <div className="md-editor-preview">
-          {value.trim() ? (
-            <Markdown source={value} />
-          ) : (
-            <p className="muted">Nothing to preview</p>
-          )}
+        <div className="md-editor-tools">
+          {TOOLBAR.map(({ action, tip, icon }) => (
+            <IconButton
+              key={action}
+              label={tip}
+              onMouseDown={(e) => e.preventDefault() /* keep selection */}
+              onClick={() => viewRef.current && runMdAction(viewRef.current, action)}
+            >
+              {icon}
+            </IconButton>
+          ))}
         </div>
-      )}
+      </div>
+      <CodeMirror
+        className="md-live"
+        value={value}
+        theme={themeExt}
+        basicSetup={{
+          lineNumbers: false,
+          foldGutter: false,
+          highlightActiveLine: false,
+          highlightSelectionMatches: false,
+          autocompletion: false,
+          bracketMatching: false,
+          closeBrackets: false,
+        }}
+        extensions={mdExtensions}
+        placeholder={placeholder}
+        autoFocus={autoFocus}
+        onCreateEditor={(view) => {
+          viewRef.current = view;
+        }}
+        onChange={onChange}
+      />
     </div>
   );
 }

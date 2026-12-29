@@ -4529,6 +4529,8 @@ function App() {
   shortcutHandlerRef.current = (e: KeyboardEvent) => {
     const action = matchShortcut(e);
     if (!action) return;
+    // In the documentation editor Ctrl+K adds a link.
+    if (action === "search" && (e.target as Element | null)?.closest?.(".md-live")) return;
     // Tab moves focus unless we cancel in capture before the browser acts.
     e.preventDefault();
     e.stopPropagation();
@@ -7297,6 +7299,11 @@ function App() {
               <p className="import-note">
                 {importResult.requestCount} {importResult.requestCount === 1 ? "request" : "requests"} imported.
               </p>
+              {importResult.notes.map((n) => (
+                <p key={n} className="import-note">
+                  {n}
+                </p>
+              ))}
               {importResult.emptyVars.length > 0 && (
                 <div className="import-note">
                   Give these variables a value in your environment:
@@ -7309,11 +7316,6 @@ function App() {
                   </ul>
                 </div>
               )}
-              {importResult.notes.map((n) => (
-                <p key={n} className="import-note">
-                  {n}
-                </p>
-              ))}
             </div>
           ) : (
           <div className="import-openapi">

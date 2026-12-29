@@ -1,4 +1,4 @@
-// Pure Markdown toolbar actions for a textarea-backed editor.
+// Pure Markdown toolbar actions for the documentation editor.
 // Content stays CommonMark, so it is always valid as an OpenAPI `description`.
 // Self-check: npx tsx src/mdEdit.ts
 

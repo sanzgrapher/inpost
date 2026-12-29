@@ -210,7 +210,7 @@ function createFindPanel(view: EditorView): Panel {
 }
 
 /** Colors are CSS variables, so the editor follows the app theme without a rebuild. */
-const themeExt: Extension[] = [
+export const themeExt: Extension[] = [
   EditorView.theme({
     "&": { backgroundColor: "var(--surface)", color: "var(--text)" },
     ".cm-content": { caretColor: "var(--text)", padding: "8px 0" },
