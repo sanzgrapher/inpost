@@ -2077,7 +2077,12 @@ function App() {
   const [importError, setImportError] = useState<string | null>(null);
   const [importBusy, setImportBusy] = useState(false);
   const [importDragOver, setImportDragOver] = useState(false);
-  const importFileRef = useRef<HTMLInputElement>(null);
+  const [importResult, setImportResult] = useState<{
+    name: string;
+    requestCount: number;
+    emptyVars: string[];
+    notes: string[];
+  } | null>(null);
   const [exportToast, setExportToast] = useState<{
     path: string;
     revealError?: string;
@@ -4158,6 +4163,7 @@ function App() {
     setImportError(null);
     setImportBusy(false);
     setImportDragOver(false);
+    setImportResult(null);
   }
 
   function closeImportModal() {
@@ -4165,6 +4171,18 @@ function App() {
     setImportOpen(false);
     setImportError(null);
     setImportDragOver(false);
+  }
+
+  async function pickImportFile() {
+    try {
+      const file = await invoke<{ name: string; text: string } | null>("pick_openapi_file");
+      if (!file) return;
+      setImportText(file.text);
+      setImportFileName(file.name);
+      setImportError(null);
+    } catch (e) {
+      setImportError(String(e));
+    }
   }
 
   async function takeImportFile(file: File) {
@@ -4204,12 +4222,18 @@ function App() {
         collection: Collection;
         requestCount: number;
         baseUrl: string | null;
+        emptyVars: string[];
+        notes: string[];
       }>("import_openapi", { spec, workspaceId });
       await refreshCollections();
       await refreshEnvs();
       setCollectionId(result.collection.id);
       setRail("collections");
-      setImportOpen(false);
+      if (result.notes.length || result.emptyVars.length) {
+        setImportResult({ ...result, name: result.collection.name });
+      } else {
+        setImportOpen(false);
+      }
     } catch (e) {
       setImportError(String(e));
     } finally {
@@ -6741,7 +6765,7 @@ function App() {
                     void exportOpenApi(id);
                   }}
                 >
-                  Export as OpenAPI 3.0
+                  Export as OpenAPI
                 </MenuItem>
                 <MenuSep />
                 <MenuItem icon={<Trash2 {...Ism} />}
@@ -7241,9 +7265,14 @@ function App() {
         <Modal
           open
           className="import-openapi-modal"
-          title="Import OpenAPI"
+          title={importResult ? `Imported ${importResult.name}` : "Import OpenAPI"}
           onClose={closeImportModal}
           footer={
+            importResult ? (
+              <Button variant="primary" onClick={closeImportModal}>
+                Done
+              </Button>
+            ) : (
             <>
               <Button
                 variant="ghost"
@@ -7260,8 +7289,33 @@ function App() {
                 {importBusy ? "Importing…" : "Import"}
               </Button>
             </>
+            )
           }
         >
+          {importResult ? (
+            <div className="import-openapi">
+              <p className="import-note">
+                {importResult.requestCount} {importResult.requestCount === 1 ? "request" : "requests"} imported.
+              </p>
+              {importResult.emptyVars.length > 0 && (
+                <div className="import-note">
+                  Give these variables a value in your environment:
+                  <ul className="import-vars">
+                    {importResult.emptyVars.map((v) => (
+                      <li key={v}>
+                        <code>{v}</code>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {importResult.notes.map((n) => (
+                <p key={n} className="import-note">
+                  {n}
+                </p>
+              ))}
+            </div>
+          ) : (
           <div className="import-openapi">
             <Segmented
               label="Import method"
@@ -7281,10 +7335,10 @@ function App() {
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {
                     e.preventDefault();
-                    importFileRef.current?.click();
+                    void pickImportFile();
                   }
                 }}
-                onClick={() => importFileRef.current?.click()}
+                onClick={() => void pickImportFile()}
                 onDragEnter={(e) => {
                   e.preventDefault();
                   setImportDragOver(true);
@@ -7322,17 +7376,6 @@ function App() {
                     </p>
                   </>
                 )}
-                <input
-                  ref={importFileRef}
-                  type="file"
-                  accept=".json,.yaml,.yml,application/json,text/yaml,text/x-yaml"
-                  hidden
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    if (f) void takeImportFile(f);
-                    e.target.value = "";
-                  }}
-                />
               </div>
             ) : (
               <label className="import-paste">
@@ -7357,6 +7400,7 @@ function App() {
               </p>
             )}
           </div>
+          )}
         </Modal>
       )}
 

@@ -2475,6 +2475,22 @@ body.sash-dragging .sidebar {
   margin: 0;
   color: var(--bad);
   overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.import-note {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.import-vars {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
 }
 
 /* Settings */

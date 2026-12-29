@@ -8,9 +8,11 @@ description = "Tauri-agnostic core (env subst, OpenAPI, later models/HTTP)"
 [dependencies]
 base64 = "0.22"
 hmac = "0.13.0"
+jsonschema = { version = "0.68.0", default-features = false }
 regex = "1"
 rquickjs = "0.15"
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+# Keeps bodies, paths and folders in the order the file has them.
+serde_json = { version = "1", features = ["preserve_order"] }
 serde_yaml = "0.9"
 sha2 = "0.11.3"

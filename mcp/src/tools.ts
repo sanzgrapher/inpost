@@ -734,7 +734,7 @@ export function registerTools(server: McpServer) {
 
   server.tool(
     "import_openapi",
-    "Import an OpenAPI 3.x JSON/YAML spec into a new collection. Maps info.description → collection docs and operation.description → each request's description (Markdown).",
+    "Import an OpenAPI 3 JSON/YAML file into a new collection. Files that are not fully valid are imported too; `notes` in the result says what to check. Variables without a value (such as token) are added empty to the active environment and listed in `emptyVars`: set them with set_environment_vars. Maps info.description → collection docs and operation.description → each request's description (Markdown).",
     {
       spec: z.string().min(1),
       workspaceId: z.string().min(1),
@@ -747,7 +747,7 @@ export function registerTools(server: McpServer) {
 
   server.tool(
     "export_openapi",
-    "Export a collection as OpenAPI 3.0.3 JSON (includes collection description as info.description and each request description as operation.description)",
+    "Export a collection as valid OpenAPI 3.0.3 JSON. Auth types are included, auth values are not. Tests, extractors, scripts and repeated requests go in x-inpost, which other tools ignore (includes collection description as info.description and each request description as operation.description)",
     { collectionId: z.string().min(1) },
     async ({ collectionId }) =>
       toolText(

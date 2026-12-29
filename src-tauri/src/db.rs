@@ -10,6 +10,9 @@ use uuid::Uuid;
 
 pub struct Db(pub Mutex<Connection>);
 
+/// `baseUrl` of a new workspace, until the user or an import sets a real one.
+pub const SAMPLE_BASE_URL: &str = "https://httpbin.org";
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Workspace {
@@ -208,7 +211,7 @@ fn seed_workspace_envs(conn: &Connection, workspace_id: &str) -> Result<(), Stri
             aid,
             "Local",
             workspace_id,
-            r#"{"baseUrl":"https://httpbin.org"}"#
+            format!(r#"{{"baseUrl":"{SAMPLE_BASE_URL}"}}"#)
         ],
     )
     .map_err(|e| e.to_string())?;

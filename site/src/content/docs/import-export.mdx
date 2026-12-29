@@ -29,24 +29,38 @@ It takes OpenAPI 3.x as JSON or YAML, up to 100 MB. You get a new collection:
 | Title and description | The collection's name and documentation |
 | First tag of each operation | A folder |
 | Summary | The request's name |
-| Header parameters | Headers |
-| Body example, or its schema | The body |
+| Query, path and header parameters | Params and Headers. Optional ones without a value are switched off |
+| Body example, or one made from its schema | The body, as JSON, text or a form |
+| Security | <a href={to("docs/auth/")}>Auth</a>, with a variable such as `{{token}}` for the secret |
+| Server address | `baseUrl` in the active environment |
 
-Two things are left for you to add: <a href={to("docs/auth/")}>auth</a> and query parameters.
+After the import, Inpost lists the variables that still need a value. They are already in your active environment, empty. A value you set before is never changed: if your `baseUrl` differs from the file, Inpost tells you.
 
-Check `baseUrl` too. The server address in the file is saved to the active environment only if there is no `baseUrl` there yet. A new workspace already has one.
+### Files that are not quite right
+
+Files with small mistakes are imported too, with a note about what to check. This includes `{{baseUrl}}` or `:id` in a path, which other API clients write:
+
+| In a path | In Inpost |
+|---|---|
+| `{id}` or `:id` | A path variable of that request |
+| `{{id}}` | A variable from your environment |
+| `{{baseUrl}}` at the start | The server address |
+
+A `$ref` to another file can't be followed. Swagger 2.0 files must be converted to OpenAPI 3 first.
 
 ## Export OpenAPI
 
-Beside a collection, choose **… → Export as OpenAPI 3.0**. The file goes to your Downloads folder.
+Beside a collection, choose **… → Export as OpenAPI**. The file goes to your Downloads folder.
 
 <Board label="The message after an export" tone="mark" fold={4} ratio="2.7">
   <Cut src={exported} x={9} y={25} w={82} alt="Collection exported, with a Show in folder button" />
 </Board>
 
-Auth, checks, saved values, scripts and environments are not in the file.
+The file is valid OpenAPI 3.0.3, so other tools can read it. Things OpenAPI has no place for, such as checks, saved values, scripts, and a second request to the same address, go in a field named `x-inpost`. Other tools ignore it, and Inpost reads it back, so you can move a whole flow to another computer.
 
-> Headers and bodies are written as you typed them. If you typed a real key there, it will be in the file. Use a <a href={to("docs/environments/")}>variable</a> instead.
+The file has the type of auth, but not your token or password. The server address is the `baseUrl` of your active environment. Your other environment values, and the files you chose for uploads, are not in it.
+
+> Headers, bodies and scripts are written as you typed them. If you typed a real key there, it will be in the file. Use a <a href={to("docs/environments/")}>variable</a> instead.
 
 ## curl
 

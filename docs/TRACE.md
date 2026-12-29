@@ -2,7 +2,7 @@
 
 **Purpose:** Living log so any new chat stays on track. Agents **read this first**, then **append** after each user request they work on.
 
-**Last updated:** 2026-12-28 (v0.1.6)
+**Last updated:** 2026-12-29 (v0.1.6)
 
 ---
 
@@ -14,7 +14,7 @@
 | **UI revamp** | Released in v0.1.6. Colors, type and spacing live in `src/theme.css`; shared controls in `src/ui.tsx` |
 | **Auto-update** | **A (notify-only)** ✅ — GitHub latest release check + toast / Settings Download. Full in-app install (B) still backlog |
 | **Release** | **v0.1.6** (new interface with dark theme, request scripts, agent setup prompts) |
-| **OpenAPI MCP** | `import_openapi` / `export_openapi`: `summary` = request name; `tags` = folders (3.2 `parent` when nested) |
+| **OpenAPI** | Lenient import, valid 3.0.3 export, `x-inpost` for the rest; mapping at the top of `crates/inpost-core/src/openapi.rs` |
 | **PokéAPI ws** | Docs + env-wired requests filled via MCP (Prod active) |
 | **App** | Tauri 2 + React + SQLite · `com.inpost.desktop` · MIT |
 | **UX ref** | Requestly (layout/flow) — proprietary app; study screenshots only |
@@ -77,11 +77,18 @@ Not filed: Timeline / Debug tabs, OAuth 1 / JWT, roles and presence (after sync,
 
 ## Trace log (newest first)
 
+### 2026-12-29 — OpenAPI import and export (branch `design-fixes`)
+**User asked:** Why auth was not imported. First strict both ways, then changed after comparing with Postman, Bruno, Hoppscotch, Insomnia and Yaak: import without hassle, export valid files, test many common cases several times. Also: Import opened another file dialog than the multipart "Choose file".
+**Did:** Import takes any OpenAPI 3 file and reports problems as notes. Export always writes valid 3.0.3 (checked against the official schema, `openapi_validate.rs`, `jsonschema` crate, offline). Both use one `ApiRequest`, so what goes out comes back. Auth type, query, path variables, forms, uploads, content types and other hosts are mapped. `{{baseUrl}}`, `{{x}}`, `{x}` and `:x` are understood. `x-inpost` holds repeated requests, order, tests, saved values, scripts and folder parents. Import adds missing variables empty to the active environment and lists them; it replaces only the sample `baseUrl` (httpbin). Import uses the system file dialog (`pick_openapi_file`). JSON keeps its key order (`serde_json` `preserve_order`), also in responses.
+**Checked:** `openapi_tests.rs` (each case: import → export → import, five rounds) and a five-round flow through the database; the same rounds on 12 real files (GitHub, Stripe, OpenAI, DigitalOcean, Discord, Asana, Twilio, Spotify, Petstore, Train Travel, two of the user's). Import dialog in Chrome with fake data at 1100 and 640px.
+**In the dev app:** the user imported a 75-request file; every field matched the file.
+**Needs next:** Merge with the next release. The import message lists problems that Inpost already handled (`{{baseUrl}}` in paths); make it one line. Site picture `doc-export` is still right; the menu item is now "Export as OpenAPI". Swagger 2.0 and `$ref` to other files are not supported. Folder auth is written on each request. Saved examples are not exported.
+
 ### 2026-12-28 — Design fixes (branch `design-fixes`, merge with the next release)
 **User asked:** "Edit as text" covered the Description heading; descriptions could not be typed. Collect design fixes on one branch, unmerged until the next release.
 **Did:** Table actions are one `…` menu (Edit as text, Show descriptions). Descriptions are kept while typing, on save (`KvRow` in Rust dropped them too), after a URL edit and after Edit as text, which also keeps unticked rows unticked; the column opens by itself when a row has one. Removed the tick boxes from environments: variables are stored as name → value, so unticking never did anything. "Sent automatically" columns line up. A history entry stacks in narrow windows. The History copy button no longer covers the time.
 **Checked:** every screen at 640, 800, 1000 and 1360px for overlaps and cut text; typing, saving and reopening descriptions, with fake data; Rust tests and `npm run check`.
-**Needs next:** On release, retake site pictures that show "Edit as text" or environment tick boxes. "Export as OpenAPI 3.0" still writes 3.2.0 when folders are nested.
+**Needs next:** On release, retake site pictures that show "Edit as text" or environment tick boxes.
 
 ### 2026-12-28 — Script editor suggestions and output (branch `editor-suggestions`)
 **User asked:** The suggestion list is unreadable in the dark theme; it is not clear where script output is shown.

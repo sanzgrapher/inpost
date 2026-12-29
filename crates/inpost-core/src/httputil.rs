@@ -39,7 +39,7 @@ pub struct KvRow {
     pub description: Option<String>,
 }
 
-fn scalar_text(v: &Value) -> String {
+pub(crate) fn scalar_text(v: &Value) -> String {
     match v {
         Value::String(s) => s.clone(),
         Value::Null => String::new(),

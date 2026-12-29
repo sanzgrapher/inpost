@@ -347,12 +347,45 @@ fn mcp_logs(
 }
 
 #[tauri::command]
-fn import_openapi(
+async fn import_openapi(
     state: tauri::State<'_, Arc<Db>>,
     spec: String,
     workspace_id: String,
 ) -> Result<OpenApiImportResult, String> {
-    openapi_ops::import_into_db(&state, &spec, &workspace_id)
+    let db = state.inner().clone();
+    off_main(move || openapi_ops::import_into_db(&db, &spec, &workspace_id)).await
+}
+
+#[derive(serde::Serialize)]
+struct PickedFile {
+    name: String,
+    text: String,
+}
+
+/// Choose an OpenAPI file in the system's file dialog. `<input type="file">` would open the
+/// web view's own dialog on Linux. `None` = cancelled.
+#[tauri::command]
+async fn pick_openapi_file(app: tauri::AppHandle) -> Result<Option<PickedFile>, String> {
+    use tauri_plugin_dialog::DialogExt;
+    off_main(move || {
+        let picked = app
+            .dialog()
+            .file()
+            .add_filter("OpenAPI (JSON, YAML)", &["json", "yaml", "yml"])
+            .blocking_pick_file();
+        let Some(file) = picked else { return Ok(None) };
+        let path = file.into_path().map_err(|e| e.to_string())?;
+        let size = std::fs::metadata(&path).map_err(|e| e.to_string())?.len();
+        if size > 100 * 1024 * 1024 {
+            return Err("File is larger than 100 MB.".into());
+        }
+        let bytes = std::fs::read(&path).map_err(|e| e.to_string())?;
+        Ok(Some(PickedFile {
+            name: path.file_name().unwrap_or_default().to_string_lossy().into_owned(),
+            text: String::from_utf8(bytes).map_err(|_| "This is not a text file.".to_string())?,
+        }))
+    })
+    .await
 }
 
 /// Export straight to the user's Downloads folder; returns the written path.
@@ -697,6 +730,7 @@ pub fn run() {
             mcp_status,
             mcp_logs,
             import_openapi,
+            pick_openapi_file,
             export_openapi,
             reveal_path,
             list_workspace_history,
