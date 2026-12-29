@@ -36,8 +36,11 @@ const LINE: Partial<Record<MdAction, string>> = {
 function wrapToggle(text: string, s: number, e: number, mark: string): MdEdit {
   const m = mark.length;
   const sel = text.slice(s, e);
+  // `**` around the text is bold, not two italics; `***` is both.
+  const stars = /\*{0,3}$/.exec(text.slice(0, s))![0].length;
+  const other = mark === "*" && stars === 2;
   // Unwrap when the selection is already surrounded by the marker.
-  if (text.slice(s - m, s) === mark && text.slice(e, e + m) === mark) {
+  if (!other && text.slice(Math.max(0, s - m), s) === mark && text.slice(e, e + m) === mark) {
     return {
       text: text.slice(0, s - m) + sel + text.slice(e + m),
       selStart: s - m,
@@ -153,6 +156,12 @@ if (isMain) {
   eq(r.text, "**hello** world", "bold wrap");
   r = applyMdAction(r.text, r.selStart, r.selEnd, "bold");
   eq(r.text, "hello world", "bold unwrap");
+
+  // italic inside bold adds to it, and comes off again
+  r = applyMdAction("**ab**", 2, 4, "italic");
+  eq(r.text, "***ab***", "italic in bold");
+  r = applyMdAction(r.text, r.selStart, r.selEnd, "italic");
+  eq(r.text, "**ab**", "italic off, bold stays");
 
   // empty selection leaves the caret between markers
   r = applyMdAction("ab", 1, 1, "italic");

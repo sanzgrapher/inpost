@@ -77,13 +77,13 @@ Not filed: Timeline / Debug tabs, OAuth 1 / JWT, roles and presence (after sync,
 
 ## Trace log (newest first)
 
-### 2026-12-29 — Docs editor formats while you type (branch `design-fixes`)
+### 2026-12-29 — Docs editor formats while you type (merged to `main`, unreleased)
 **User asked:** Render documentation as it is typed, like Obsidian. Shorten the import message if needed.
-**Did:** Write/Preview is replaced by one CodeMirror editor (`src/mdLive.ts`, new `@codemirror/lang-markdown`): marks are hidden except at the cursor; the text stays plain Markdown. Tables and pictures are formatted only after Done. Ctrl+K adds a link in the editor (global search used to take it). Import message: rules Inpost does not need (`is_harmless` in `openapi_validate.rs`) are one line; a missing API address comes first. Notes page and its picture updated.
+**Did:** Write/Preview is replaced by one CodeMirror editor (`src/mdLive.ts`, new `@codemirror/lang-markdown`): marks are hidden, also at the cursor (user's choice: no box, just the page, a toolbar and a cursor); links, code fences and rules show theirs at the cursor. Backspace, Delete, Home and the toolbar act on what is seen (`deleteSeen`, `skipMarks`). The text stays plain Markdown. Double-click in the finished page starts editing at that place (`sourcePos`). Tables and pictures are formatted only after Done. Ctrl+K adds a link in the editor (global search used to take it). Import message: rules Inpost does not need (`is_harmless` in `openapi_validate.rs`) are one line; a missing API address comes first. Notes page and its picture updated.
 **Checked:** `mdLive.ts` self-check; the editor in Chrome with fake data (typing, toolbar, undo, Ctrl+B/I/K, save, light, dark, 640px); 12 real files again.
 **Needs next:** Try it in the app window (WebKit), which was not tested.
 
-### 2026-12-29 — OpenAPI import and export (branch `design-fixes`)
+### 2026-12-29 — OpenAPI import and export (merged to `main`, unreleased)
 **User asked:** Why auth was not imported. First strict both ways, then changed after comparing with Postman, Bruno, Hoppscotch, Insomnia and Yaak: import without hassle, export valid files, test many common cases several times. Also: Import opened another file dialog than the multipart "Choose file".
 **Did:** Import takes any OpenAPI 3 file and reports problems as notes. Export always writes valid 3.0.3 (checked against the official schema, `openapi_validate.rs`, `jsonschema` crate, offline). Both use one `ApiRequest`, so what goes out comes back. Auth type, query, path variables, forms, uploads, content types and other hosts are mapped. `{{baseUrl}}`, `{{x}}`, `{x}` and `:x` are understood. `x-inpost` holds repeated requests, order, tests, saved values, scripts and folder parents. Import adds missing variables empty to the active environment and lists them; it replaces only the sample `baseUrl` (httpbin). Import uses the system file dialog (`pick_openapi_file`). JSON keeps its key order (`serde_json` `preserve_order`), also in responses.
 **Checked:** `openapi_tests.rs` (each case: import → export → import, five rounds) and a five-round flow through the database; the same rounds on 12 real files (GitHub, Stripe, OpenAI, DigitalOcean, Discord, Asana, Twilio, Spotify, Petstore, Train Travel, two of the user's). Import dialog in Chrome with fake data at 1100 and 640px.

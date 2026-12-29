@@ -2127,6 +2127,11 @@ body.sash-dragging .sidebar {
   overflow-wrap: anywhere;
 }
 
+/* Room to double-click below a short text; same as the editor. */
+.md-editable {
+  min-height: 240px;
+}
+
 .md-body > :first-child {
   margin-top: 0;
 }
@@ -2204,30 +2209,20 @@ body.sash-dragging .sidebar {
   max-width: 100%;
 }
 
-.md-editor {
-  border: 1px solid var(--border-strong);
-  border-radius: var(--r);
-  overflow: hidden;
-}
-
-.md-editor:focus-within {
-  border-color: var(--accent);
-}
-
+/* No box: editing looks like the finished page, with a toolbar that stays in view. */
 .md-editor-bar {
+  position: sticky;
+  top: -12px; /* the padding of .section-body */
+  z-index: 1;
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  padding: 6px 8px;
-  border-bottom: 1px solid var(--border);
-  background: var(--bg);
+  margin: 0 -6px 8px;
+  padding: 2px 0;
+  background: var(--surface);
 }
 
-.md-editor-tools {
-  display: flex;
-  flex-wrap: wrap;
+.workspace > .doc-scroll .md-editor-bar {
+  top: -24px;
 }
 
 /* Same look as .md-body, on the lines of the editor. */
@@ -2243,12 +2238,16 @@ body.sash-dragging .sidebar {
 }
 
 .md-live .cm-content {
-  padding: 12px 0;
+  padding: 0;
   overflow-wrap: anywhere;
 }
 
 .md-live .cm-line {
-  padding: 0 12px;
+  padding: 0;
+}
+
+.md-live .cm-line:first-child {
+  padding-top: 0 !important;
 }
 
 .md-live :is(.md-live-h1, .md-live-h2, .md-live-h3, .md-live-h4) {
@@ -2292,6 +2291,7 @@ body.sash-dragging .sidebar {
 }
 
 .md-live .md-live-quote {
+  padding-left: 12px;
   border-left: 2px solid var(--border-strong);
   color: var(--muted);
 }
@@ -2302,10 +2302,17 @@ body.sash-dragging .sidebar {
 }
 
 .md-live .md-live-code {
+  padding: 0 12px;
   background: var(--bg);
 }
 
+.md-live-bullet,
+.md-live-number {
+  margin-left: 0.6em;
+}
+
 .md-live-bullet {
+  margin-right: 0.3em;
   color: var(--muted);
 }
 

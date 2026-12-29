@@ -1,14 +1,16 @@
-// Markdown that looks finished while you type: marks such as `**` are hidden, except where
-// the cursor is. The text itself stays plain Markdown.
+// Markdown that looks finished while you type: marks such as `**` and `##` are hidden. Only
+// what has no other way to be edited (link addresses, code fences, rules) shows its marks at
+// the cursor. The text itself stays plain Markdown.
 // Self-check: npx tsx src/mdLive.ts
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { ensureSyntaxTree, syntaxTree } from "@codemirror/language";
-import { EditorState, type Extension, type Range } from "@codemirror/state";
+import { EditorState, Prec, type Extension, type Range } from "@codemirror/state";
 import {
   Decoration,
   EditorView,
   ViewPlugin,
   WidgetType,
+  keymap,
   type DecorationSet,
   type ViewUpdate,
 } from "@codemirror/view";
@@ -61,7 +63,7 @@ const LINES: Record<string, string> = {
   Table: "md-live-table",
 };
 
-/** `focused` = show the marks at the cursor. */
+/** `focused` = there is a cursor. */
 export function liveDecorations(
   state: EditorState,
   ranges: readonly { from: number; to: number }[],
@@ -75,10 +77,11 @@ export function liveDecorations(
     const l = doc.lineAt(pos);
     return touched(l.from, l.to);
   };
-  /** Hide a mark together with the space after it. */
+  const spaceAfter = (to: number) => doc.sliceString(to, to + 1) === " ";
+  /** Hide a mark and its space. Without the space it is still being typed: wait for the cursor to leave. */
   const hideMark = (from: number, to: number) => {
-    const end = doc.sliceString(to, to + 1) === " " ? to + 1 : to;
-    if (end > from) out.push(hide.range(from, end));
+    if (spaceAfter(to)) out.push(hide.range(from, to + 1));
+    else if (to > from && !lineTouched(from)) out.push(hide.range(from, to));
   };
 
   for (const { from, to } of ranges) {
@@ -101,23 +104,24 @@ export function liveDecorations(
         const parent = n.node.parent;
         switch (n.name) {
           case "HeaderMark":
-            if (parent && !touched(doc.lineAt(parent.from).from, parent.to)) hideMark(n.from, n.to);
-            break;
           case "QuoteMark":
-            if (!lineTouched(n.from)) hideMark(n.from, n.to);
+            hideMark(n.from, n.to);
             break;
           case "EmphasisMark":
           case "StrikethroughMark":
-            if (parent && !touched(parent.from, parent.to)) out.push(hide.range(n.from, n.to));
+            out.push(hide.range(n.from, n.to));
             break;
           case "CodeMark":
           case "CodeInfo":
-            // Inline code: at the cursor. Fenced block: anywhere in the block.
-            if (parent && !touched(parent.from, parent.to)) out.push(hide.range(n.from, n.to));
+            if (parent && (parent.name === "InlineCode" || !touched(parent.from, parent.to))) {
+              out.push(hide.range(n.from, n.to));
+            }
             break;
           case "ListMark":
-            if (/^[-*+]$/.test(doc.sliceString(n.from, n.to)) && !lineTouched(n.from)) {
+            if (/^[-*+]$/.test(doc.sliceString(n.from, n.to)) && spaceAfter(n.to)) {
               out.push(bullet.range(n.from, n.to));
+            } else {
+              out.push(Decoration.mark({ class: "md-live-number" }).range(n.from, n.to));
             }
             break;
           case "HorizontalRule":
@@ -151,9 +155,109 @@ export function liveDecorations(
   return Decoration.set(out, true);
 }
 
+/** A place in the finished page: letters (spaces not counted) from the start of the block at `line`. */
+export type SeenPos = { line: number; letters: number; atWordStart: boolean };
+
+/** Where that place is in the Markdown text. */
+export function sourcePos(state: EditorState, seen: SeenPos): number {
+  const doc = state.doc;
+  const start = doc.line(Math.min(seen.line + 1, doc.lines)).from;
+  const tree = ensureSyntaxTree(state, doc.length, 1000) ?? syntaxTree(state);
+  const skip = new Uint8Array(doc.length + 1);
+  // What the finished page does not have as text: hidden marks, list numbers, table lines.
+  liveDecorations(state, [{ from: start, to: doc.length }], false).between(start, doc.length, (from, to, d) => {
+    if (!d.spec.class || d.spec.class === "md-live-number") skip.fill(1, from, to);
+  });
+  tree.iterate({
+    from: start,
+    enter: (n) => {
+      if (n.name === "TableDelimiter") skip.fill(1, n.from, n.to);
+    },
+  });
+  const text = doc.toString();
+  let left = seen.letters;
+  let after = start;
+  for (let i = start; i < text.length; i++) {
+    if (skip[i] || /\s/.test(text[i])) continue;
+    if (left === 0) return seen.atWordStart ? i : after;
+    left--;
+    after = i + 1;
+  }
+  return left === 0 ? after : text.length;
+}
+
+/** The hidden inline mark that ends (`side` -1) or starts (1) at `pos`. */
+function markAt(state: EditorState, pos: number, side: -1 | 1) {
+  const n = syntaxTree(state).resolveInner(pos, side);
+  const inline = /^(Emphasis|Strikethrough)Mark$/.test(n.name) || (n.name === "CodeMark" && n.parent?.name === "InlineCode");
+  return inline && (side < 0 ? n.to : n.from) === pos ? n : null;
+}
+
+/** Position after stepping over the hidden marks beside `pos`. */
+export function skipMarks(state: EditorState, pos: number, side: -1 | 1): number {
+  for (let n = markAt(state, pos, side); n; n = markAt(state, pos, side)) pos = side < 0 ? n.from : n.to;
+  return pos;
+}
+
+/**
+ * Backspace and Delete act on the letter the user sees, not on a hidden mark beside it. The
+ * last letter takes its marks along.
+ */
+export function deleteSeen(state: EditorState, side: -1 | 1): { from: number; to: number } | { at: number } | null {
+  const sel = state.selection.main;
+  if (!sel.empty) return null;
+  const at = skipMarks(state, sel.head, side);
+  const far = at + side;
+  if (far >= 0 && far <= state.doc.length) {
+    const a = skipMarks(state, Math.min(at, far), -1);
+    const b = skipMarks(state, Math.max(at, far), 1);
+    // Marks on both sides of one letter, and both belong to the same text.
+    const left = markAt(state, Math.min(at, far), -1);
+    const right = markAt(state, Math.max(at, far), 1);
+    if (left && right && left.parent?.from === right.parent?.from && left.parent?.to === right.parent?.to) {
+      return { from: a, to: b };
+    }
+  }
+  return at === sel.head ? null : { at };
+}
+
+const deleteKey = (key: string, side: -1 | 1) => ({
+  key,
+  run: (view: EditorView) => {
+    const d = deleteSeen(view.state, side);
+    if (!d) return false;
+    if ("at" in d) {
+      // Only step over the marks; the normal command then deletes.
+      view.dispatch({ selection: { anchor: d.at } });
+      return false;
+    }
+    view.dispatch({ changes: d, userEvent: "delete" });
+    return true;
+  },
+});
+
+/** Home goes to the start of the text, not in front of a bullet or a hidden mark. */
+const homeKey = {
+  key: "Home",
+  run: (view: EditorView) => {
+    const head = view.state.selection.main.head;
+    const line = view.state.doc.lineAt(head);
+    const start = line.from + (/^\s*(?:(?:[-*+]|>|#{1,6}) +)+/.exec(line.text)?.[0].length ?? 0);
+    // A wrapped line keeps its own Home.
+    if (start === line.from || view.moveToLineBoundary(view.state.selection.main, false).head > start) return false;
+    view.dispatch({ selection: { anchor: start }, scrollIntoView: true });
+    return true;
+  },
+};
+
 export const markdownLive: Extension = [
+  Prec.highest(keymap.of([deleteKey("Backspace", -1), deleteKey("Delete", 1), homeKey])),
   markdown({ base: markdownLanguage, completeHTMLTags: false }),
-  ViewPlugin.fromClass(
+  livePlugin(),
+];
+
+function livePlugin() {
+  const plugin = ViewPlugin.fromClass(
     class {
       decorations: DecorationSet;
       constructor(view: EditorView) {
@@ -171,9 +275,17 @@ export const markdownLive: Extension = [
         }
       }
     },
-    { decorations: (v) => v.decorations },
-  ),
-];
+    {
+      decorations: (v) => v.decorations,
+      // The cursor steps over what is hidden.
+      provide: (p) =>
+        EditorView.atomicRanges.of(
+          (view) => view.plugin(p)?.decorations.update({ filter: (from, to, d) => from < to && !d.spec.class }) ?? Decoration.none,
+        ),
+    },
+  );
+  return plugin;
+}
 
 /* ---------------- self-check (npx tsx src/mdLive.ts) ---------------- */
 declare const process: { argv: string[] } | undefined;
@@ -200,11 +312,14 @@ if (typeof process !== "undefined" && process?.argv?.[1]?.endsWith("mdLive.ts"))
   for (const [text, want] of [
     ["**Saves:** `{{venueSlug}}`, *a* ~~b~~", "Saves: {{venueSlug}}, a b"],
     ["|x **bold** `code`", "x bold code"],
-    ["x **bo|ld** `code`", "x **bold** code"],
-    ["x **bold** `co|de`", "x bold `code`"],
+    ["x **bo|ld** `code`", "x bold code"],
+    ["x **bold** `co|de`", "x bold code"],
     ["# Title\ntext", "Title\ntext"],
-    ["# Ti|tle\n## Next", "# Title\nNext"],
-    ["- a\n- |b\n* c", "• a\n- b\n• c"],
+    ["# Ti|tle\n## Next", "Title\nNext"],
+    ["#|", "#"],
+    ["## |", ""],
+    ["text\n-|", "text\n-"],
+    ["- a\n- |b\n* c", "• a\n• b\n• c"],
     ["1. a\n2. b", "1. a\n2. b"],
     ["> quote\n> more", "quote\nmore"],
     ["[docs](https://a.com) and [x]", "docs and [x]"],
@@ -218,6 +333,50 @@ if (typeof process !== "undefined" && process?.argv?.[1]?.endsWith("mdLive.ts"))
   ]) {
     const got = seen(text);
     if (got !== want) throw new Error(`${JSON.stringify(text)}: ${JSON.stringify(got)} != ${JSON.stringify(want)}`);
+  }
+  // Backspace / Delete: `|` is the cursor; the result is the text after stepping and deleting.
+  for (const [text, side, want] of [
+    ["a **bold**|", -1, "a **bol**"],
+    ["a **|bold**", -1, "a**bold**"],
+    ["a |**bold**", 1, "a **old**"],
+    ["a ***bi***|", -1, "a ***b***"],
+    ["a **x**| b", -1, "a  b"],
+    ["a **x|** b", -1, "a  b"],
+    ["a |`x` b", 1, "a  b"],
+    ["ab|", -1, "a"],
+    ["**a** **b**|", -1, "**a** "],
+  ] as [string, -1 | 1, string][]) {
+    const at = text.indexOf("|");
+    const doc = text.replace("|", "");
+    const state = EditorState.create({ doc, selection: { anchor: at }, extensions: [markdown({ base: markdownLanguage })] });
+    ensureSyntaxTree(state, doc.length, 5000);
+    const d = deleteSeen(state, side);
+    const p = d && "at" in d ? d.at : at;
+    const cut = d && "from" in d ? d : { from: Math.min(p, p + side), to: Math.max(p, p + side) };
+    const got = doc.slice(0, cut.from) + doc.slice(cut.to);
+    if (got !== want) throw new Error(`delete ${side} in ${JSON.stringify(text)}: ${JSON.stringify(got)} != ${JSON.stringify(want)}`);
+  }
+  // A click in the finished page: `|` is where the cursor must land.
+  for (const [text, line, letters, atWordStart] of [
+    ["## Ti|tle", 0, 2, false],
+    ["a **bo|ld** x", 0, 3, false],
+    ["a **|bold** x", 0, 1, true],
+    ["a\n\nb [li|nk](https://bbb.com) end", 2, 3, false],
+    ["b [link](https://bbb.com) e|nd", 0, 6, false],
+    ["- one\n- t|wo", 1, 1, false],
+    ["1. one\n2. t|wo", 1, 1, false],
+    ["> a\n> b|c", 0, 2, false],
+    ["```json\n{ |1 }\n```", 0, 1, true],
+    ["| a | b |\n|---|---|\n| cc | d|d |", 2, 3, false],
+    ["`x` end|", 0, 4, false],
+    ["end|", 0, 99, false],
+  ] as [string, number, number, boolean][]) {
+    // Tables have `|` of their own: the cursor is the one between two letters there.
+    const at = text.includes("d|d") ? text.indexOf("d|d") + 1 : text.indexOf("|");
+    const doc = text.slice(0, at) + text.slice(at + 1);
+    const state = EditorState.create({ doc, extensions: [markdown({ base: markdownLanguage })] });
+    const got = sourcePos(state, { line, letters, atWordStart });
+    if (got !== at) throw new Error(`click in ${JSON.stringify(text)}: ${got} != ${at}`);
   }
   console.log("mdLive self-check ok");
 }
